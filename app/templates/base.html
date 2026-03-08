@@ -1,0 +1,72 @@
+<!--
+File: app/templates/base.html
+Version: 1.4.0
+Last updated: 2026-03-08
+Description:
+  Base layout for Boxer scaffold:
+  sidebar + header + breadcrumb + main content, with global CSS/JS.
+  Uses dedicated ui_shell.js for shell interactions.
+-->
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>{% block title %}{{ page_title if page_title else "Boxer" }}{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css') }}">
+</head>
+<body>
+  <div class="app-shell" id="appShell">
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-brand">BOXER</div>
+      <nav class="sidebar-nav">
+        <a href="{{ url_for('main.home') }}">Home</a>
+        <a href="{{ url_for('main.table_demo') }}">Table Demo</a>
+        <a href="{{ url_for('db_health.health') }}">DB Health</a>
+      </nav>
+
+      <div class="sidebar-section-label">Utilities</div>
+      <nav class="sidebar-nav">
+        <a href="{{ url_for('utilities.upload_file') }}">Upload File</a>
+      </nav>
+    </aside>
+
+    <div class="content-shell">
+      <header class="topbar" id="topbar">
+        <div class="topbar-left">
+          <button
+            id="sidebarToggle"
+            class="topbar-toggle"
+            type="button"
+            aria-label="Toggle sidebar"
+            aria-controls="appShell"
+            aria-expanded="true"
+          >
+            ☰
+          </button>
+          <h1>{{ page_title if page_title else "Boxer" }}</h1>
+        </div>
+      </header>
+
+      <nav class="breadcrumb-bar" aria-label="Breadcrumb">
+        {% if breadcrumbs %}
+          {% for crumb in breadcrumbs %}
+            {% if not loop.last %}
+              <a href="{{ crumb.url }}">{{ crumb.label }}</a>
+            {% else %}
+              <span>{{ crumb.label }}</span>
+            {% endif %}
+          {% endfor %}
+        {% endif %}
+      </nav>
+
+      <main class="main-content">
+        {% block content %}{% endblock %}
+      </main>
+    </div>
+  </div>
+
+  <script src="{{ url_for('static', filename='js/ui_shell.js') }}"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

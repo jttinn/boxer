@@ -1,0 +1,38 @@
+<!--
+File: app/templates/table_demo.html
+Version: 1.2.0
+Last updated: 2026-02-13
+Description:
+  Sortable table demo to validate reusable table UI behavior.
+-->
+{% extends "base.html" %}
+
+{% block scripts %}
+  <script src="{{ url_for('static', filename='js/table_sort.js') }}"></script>
+{% endblock %}
+
+{% block content %}
+  <section class="card">
+    <h2>Sortable Table Demo</h2>
+    <table class="data-table sortable" id="demoTable">
+      <thead>
+        <tr>
+          <th tabindex="0" role="button" aria-label="Sort by name">Name</th>
+          <th tabindex="0" role="button" aria-label="Sort by wins">Wins</th>
+          <th tabindex="0" role="button" aria-label="Sort by losses">Losses</th>
+          <th tabindex="0" role="button" aria-label="Sort by rating">Rating</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in rows %}
+        <tr>
+          <td>{{ row.name }}</td>
+          <td>{{ row.wins }}</td>
+          <td>{{ row.losses }}</td>
+          <td>{{ "%.1f"|format(row.rating) }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+{% endblock %}

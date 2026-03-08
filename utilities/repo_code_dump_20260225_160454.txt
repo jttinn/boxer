@@ -1,0 +1,4855 @@
+# Repository Code Dump
+# Generated: 2026-02-25T16:04:54.159297
+# Repository Root: C:\PythonScripts\boxer
+
+===== META_BEGIN =====
+FILE_PATH: .env
+===== META_END =====
+
+# Database configuration
+SECRET_KEY=noneofyerbeezwax
+DB_USER=odsdev
+DB_PASSWORD=xyzzy7
+DB_HOST=localhost
+DB_NAME=stockman
+
+================================================================================
+
+===== META_BEGIN =====
+FILE_PATH: .gitignore
+===== META_END =====
+
+# Virtual environment
+venv/
+
+# Python bytecode
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Output artifacts
+output/
+
+# Environment / secrets
+.env
+
+# IDE / editor
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS files
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+================================================================================
+
+===== META_BEGIN =====
+FILE_PATH: requirements.txt
+===== META_END =====
+
+# File: requirements.txt
+# Version: 2.0.0
+# Last updated: 2026-02-13
+# Description:
+#   Dependencies for the Boxer Flask web application.
+
+# Core Framework
+Flask==3.0.2
+Werkzeug==3.0.1
+
+# Database
+Flask-SQLAlchemy==3.1.1
+Flask-Migrate==4.0.7
+mysql-connector-python==8.3.0
+
+# Environment
+python-dotenv==1.0.1
+
+================================================================================
+
+===== META_BEGIN =====
+FILE_PATH: run.py
+===== META_END =====
+
+# File: run.py
+# Version: 1.1.0
+# Last updated: 2026-02-10
+# Description:
+#   Development entry point for the Boxer Flask app.
+#   Uses app factory pattern and supports local debug execution.
+
+from app import create_app
+
+app = create_app()
+
+if __name__ == "__main__":
+    app.run(host="127.0.0.1", port=5000, debug=True)
+
+================================================================================
+
+===== META_BEGIN =====
+FILE_PATH: .claude/settings.local.json
+===== META_END =====
+
+{
+  "permissions": {
+    "allow": [
+      "Bash(dir:*)",
+      "Bash(powershell:*)",
+      "Bash(venv\\\\Scripts\\\\python:*)",
+      "Bash(venv\\\\Scripts\\\\python.exe:*)",
+      "Bash(C:/PythonScripts/boxer/venv/Scripts/python.exe:*)",
+      "Bash(test:*)",
+      "Bash(\"C:\\\\PythonScripts\\\\boxer\\\\venv\\\\Scripts\\\\python.exe\" -m pip list)",
+      "Bash(\"C:\\\\PythonScripts\\\\boxer\\\\venv\\\\Scripts\\\\python.exe\" -c \"import werkzeug; print\\(werkzeug.__version__\\)\")",
+      "Bash(\"C:\\\\PythonScripts\\\\boxer\\\\venv\\\\Scripts\\\\python.exe\" -c \"import mysql.connector; print\\(mysql.connector.__version__\\)\")",
+      "Bash(\"C:\\\\PythonScripts\\\\boxer\\\\venv\\\\Scripts\\\\python.exe\" -c \"import dotenv; print\\(dotenv.__version__\\)\")",
+      "Bash(\"C:\\\\PythonScripts\\\\boxer\\\\venv\\\\Scripts\\\\python.exe\" -c \"from dotenv import load_dotenv; print\\(''dotenv OK''\\)\")",
+      "Bash(C:/PythonScripts/boxer/venv/Scripts/pip.exe install:*)"
+    ]
+  }
+}
+
+================================================================================
+
+===== META_BEGIN =====
+FILE_PATH: .github/copilot-instructions.md
+===== META_END =====
+
+# Boxer - Copilot Workspace Instructions
+
+## Project Overview
+- **Type**: Python Flask web application
+- **Purpose**: Generic scaffold for building tool-based web apps with a sidebar, header, and working area
+- **Entry point**: `run.py` (runs dev server on localhost:5000)
+
+## Conventions
+- Flask app factory pattern in `app/__init__.py`
+- Blueprints in `app/routes/`
+- Jinja2 templates extend `base.html`
+- Dark theme with CSS custom properties in `main.css`
+- Vanilla JS (no frameworks), each feature in its own IIFE module
+- Page-specific scripts use `{% block scripts %}` rather than global includes
+
+## Development
+- Activate venv before running: `venv\Scripts\activate`
+- Install deps: `pip install -r requirements.txt`
+- Run dev server: `python run.py`
+
+================================================================================
+
+===== META_BEGIN =====
+FILE_PATH: app/config.py
+===== META_END =====
+
+# File: app/config.py
+# Version: 1.0.0
+# Last updated: 2026-02-13
+# Description:
+#   Application configuration for the Boxer scaffold.
+#   Reads DB connection parts from environment variables and
+#   assembles the SQLALCHEMY_DATABASE_URI automatically.
+
+from __future__ import annotations
+
+import os
+
+
+class Config:
+    """Base configuration."""
+
+    SECRET_KEY = os.environ.get("SECRET_KEY", "noneofyerbeezwax")
+
+    # Individual DB connection parts -- override via .env or env vars
+    DB_USER = os.environ.get("DB_USER", "odsdev")
+    DB_PASSWORD = os.environ.get("DB_PASSWORD", "xyzzy7")
+    DB_HOST = os.environ.get("DB_HOST", "localhost")
+    DB_NAME = os.environ.get("DB_NAME", "stockman")
+
+    # Assembled URI using mysql-connector-python dialect
+    SQLALCHEMY_DATABASE_URI = (
+        f"mysql+mysqlconnector://{DB_USER}:{DB_PASSWORD}"
+        f"@{DB_HOST}/{DB_NAME}"
+    )
+
+    SQLALCHEMY_TRACK_MODIFICATIONS = False
+
+================================================================================
+
+===== META_BEGIN =====
+FILE_PATH: app/db_helpers.py
+===== META_END =====
+
+# File: app/db_helpers.py
+# Version: 1.0.0
+# Last updated: 2026-02-13
+# Description:
+#   Database query helper utilities for the Boxer scaffold.
+#   Wraps common SQLAlchemy patterns into simple function calls
+#   so that application code can query with minimal boilerplate.
+
+from __future__ import annotations
+
+from typing import Any
+
+from sqlalchemy import text
+
+from app.extensions import db
+
+
+# ---------------------------------------------------------------------------
+# Generic CRUD helpers  (work with any model)
+# ---------------------------------------------------------------------------
+
+def get_all(model: type, order_by: str | None = None) -> list:
+    """Return all rows for a model, optionally ordered."""
+    query = db.session.query(model)
+    if order_by and hasattr(model, order_by):
+        query = query.order_by(getattr(model, order_by))
+    return query.all()
+
+
+def get_by_id(model: type, record_id: int) -> Any | None:
+    """Return a single record by primary key, or None."""
+    return db.session.get(model, record_id)
+
+
+def create(model: type, **kwargs: Any) -> Any:
+    """Create and flush a new record. Call commit() separately if needed."""
+    instance = model(**kwargs)
+    db.session.add(instance)
+    db.session.flush()
+    return instance
+
+
+def update(instance: Any, **kwargs: Any) -> Any:
+    """Update attributes on an existing instance. Call commit() separately."""
+    for key, value in kwargs.items():
+        if hasattr(instance, key):
+            setattr(instance, key, value)
+    db.session.flush()
+    return instance
+
+
+def delete(instance: Any) -> None:
+    """Mark an instance for deletion. Call commit() separately."""
+    db.session.delete(instance)
+    db.session.flush()
+
+
+def commit() -> None:
+    """Commit the current session transaction."""
+    db.session.commit()
+
+
+def rollback() -> None:
+    """Roll back the current session transaction."""
+    db.session.rollback()
+
+
+# ---------------------------------------------------------------------------
+# Raw SQL helper  (for cases where ORM is overkill)
+# ---------------------------------------------------------------------------
+
+def raw_query(sql: str, params: dict | None = None) -> list[dict]:
+    """Execute raw SQL and return results as a list of dicts.
+
+    For SELECT statements, returns rows as dictionaries.
+    For INSERT/UPDATE/DELETE, commits and returns an empty list.
+    """
+    result = db.session.execute(text(sql), params or {})
+    if result.returns_rows:
+        columns = list(result.keys())
+        return [dict(zip(columns, row)) for row in result.fetchall()]
+    db.session.commit()
+    return []
+
+================================================================================
+
+===== META_BEGIN =====
+FILE_PATH: app/extensions.py
+===== META_END =====
+
+# File: app/extensions.py
+# Version: 1.0.0
+# Last updated: 2026-02-13
+# Description:
+#   Centralized Flask extension instances.
+#   Import db (and migrate) from here in models and app factory.
+
+from __future__ import annotations
+
+from flask_sqlalchemy import SQLAlchemy
+from flask_migrate import Migrate
+
+db = SQLAlchemy()
+migrate = Migrate()
+
+================================================================================
+
+===== META_BEGIN =====
+FILE_PATH: app/__init__.py
+===== META_END =====
+
+# File: app/__init__.py
+# Version: 2.0.0
+# Last updated: 2026-02-13
+# Description:
+#   Flask app factory for the Boxer scaffold.
+#   Loads environment, applies config, initializes database extensions,
+#   and registers all blueprints.
+
+from __future__ import annotations
+
+from importlib import import_module
+
+from dotenv import load_dotenv
+from flask import Flask
+
+
+def create_app() -> Flask:
+    load_dotenv()  # read .env into os.environ before Config reads them
+
+    app = Flask(__name__)
+    app.config.from_object("app.config.Config")
+
+    # Initialize extensions
+    from app.extensions import db, migrate
+    db.init_app(app)
+    migrate.init_app(app, db)
+
+    # Import models so they are registered with SQLAlchemy metadata
+    import_module("app.models")
+
+    # Blueprint registration
+    from app.routes.main import main_bp
+    from app.routes.db_health import db_health_bp
+    app.register_blueprint(main_bp)
+    app.register_blueprint(db_health_bp)
+
+    return app
+
+================================================================================
+
+===== META_BEGIN =====
+FILE_PATH: app/models/sample.py
+===== META_END =====
+
+# File: app/models/sample.py
+# Version: 1.0.0
+# Last updated: 2026-02-13
+# Description:
+#   Sample model demonstrating SQLAlchemy model conventions.
+#   Provides a reusable pattern for future Boxer domain models.
+
+from __future__ import annotations
+
+from app.extensions import db
+
+
+class Sample(db.Model):
+    """Minimal sample record to verify DB connectivity and model patterns."""
+
+    __tablename__ = "sample"
+
+    id = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    name = db.Column(db.String(120), nullable=False)
+    value = db.Column(db.Float, nullable=True)
+    created_at = db.Column(
+        db.DateTime,
+        nullable=False,
+        server_default=db.func.now(),
+    )
+
+    def __repr__(self) -> str:
+        return f"<Sample id={self.id} name={self.name!r}>"
+
+    def to_dict(self) -> dict:
+        """Serialize to a plain dictionary for templates or JSON responses."""
+        return {
+            "id": self.id,
+            "name": self.name,
+            "value": self.value,
+            "created_at": (
+                self.created_at.isoformat() if self.created_at else None
+            ),
+        }
+
+================================================================================
+
+===== META_BEGIN =====
+FILE_PATH: app/models/__init__.py
+===== META_END =====
+
+# File: app/models/__init__.py
+# Version: 1.0.0
+# Last updated: 2026-02-13
+# Description:
+#   Model package initializer.
+#   Import all models here so they are registered with SQLAlchemy
+#   when the package is imported by the app factory.
+
+from app.models.sample import Sample  # noqa: F401
+
+__all__ = ["Sample"]
+
+================================================================================
+
+===== META_BEGIN =====
+FILE_PATH: app/routes/db_health.py
+===== META_END =====
+
+# File: app/routes/db_health.py
+# Version: 1.0.0
+# Last updated: 2026-02-13
+# Description:
+#   Database health-check route for the Boxer scaffold.
+#   Validates connectivity and shows connection metadata.
+
+from __future__ import annotations
+
+from flask import Blueprint, render_template, url_for
+from sqlalchemy import text
+
+from app.extensions import db
+
+db_health_bp = Blueprint("db_health", __name__, url_prefix="/db")
+
+
+@db_health_bp.route("/health")
+def health():
+    breadcrumbs = [
+        {"label": "Home", "url": url_for("main.home")},
+        {"label": "DB Health", "url": url_for("db_health.health")},
+    ]
+
+    status = {
+        "connected": False,
+        "server_version": None,
+        "database": None,
+        "error": None,
+    }
+
+    try:
+        result = db.session.execute(text("SELECT VERSION()"))
+        status["server_version"] = result.scalar()
+        status["connected"] = True
+
+        result = db.session.execute(text("SELECT DATABASE()"))
+        status["database"] = result.scalar()
+    except Exception as exc:
+        status["error"] = str(exc)
+
+    return render_template(
+        "db_health.html",
+        page_title="DB Health",
+        breadcrumbs=breadcrumbs,
+        status=status,
+    )
+
+================================================================================
+
+===== META_BEGIN =====
+FILE_PATH: app/routes/main.py
+===== META_END =====
+
+# File: app/routes/main.py
+# Version: 1.1.0
+# Last updated: 2026-02-10
+# Description:
+#   Generic routes for the scaffold UI.
+#   Contains no game logic; safe foundation for future Boxer modules.
+
+from __future__ import annotations
+
+from flask import Blueprint, render_template, url_for
+
+main_bp = Blueprint("main", __name__)
+
+
+@main_bp.route("/")
+def home():
+    breadcrumbs = [
+        {"label": "Home", "url": url_for("main.home")},
+    ]
+    return render_template(
+        "home.html",
+        page_title="Home",
+        breadcrumbs=breadcrumbs,
+    )
+
+
+@main_bp.route("/table-demo")
+def table_demo():
+    breadcrumbs = [
+        {"label": "Home", "url": url_for("main.home")},
+        {"label": "Table Demo", "url": url_for("main.table_demo")},
+    ]
+
+    # Deterministic sample data for UI behavior validation
+    rows = [
+        {"name": "Alpha", "wins": 12, "losses": 2, "rating": 96.4},
+        {"name": "Bravo", "wins": 8, "losses": 5, "rating": 84.7},
+        {"name": "Charlie", "wins": 15, "losses": 1, "rating": 98.1},
+        {"name": "Delta", "wins": 10, "losses": 4, "rating": 89.2},
+        {"name": "Echo", "wins": 6, "losses": 7, "rating": 75.9},
+    ]
+
+    return render_template(
+        "table_demo.html",
+        page_title="Table Demo",
+        breadcrumbs=breadcrumbs,
+        rows=rows,
+    )
+
+================================================================================
+
+===== META_BEGIN =====
+FILE_PATH: app/routes/__init__.py
+===== META_END =====
+
+
+
+================================================================================
+
+===== META_BEGIN =====
+FILE_PATH: app/static/css/main.css
+===== META_END =====
+
+/*
+File: app/static/css/main.css
+Version: 1.3.0
+Last updated: 2026-02-13
+Description:
+  Core layout and component styling for Boxer scaffold.
+*/
+
+:root {
+  --bg: #0f1319;
+  --panel: #171d26;
+  --panel-2: #1f2733;
+  --text: #e8edf5;
+  --muted: #aab6c5;
+  --accent: #5aa9ff;
+  --border: #2b3544;
+
+  --breadcrumb-bg: #121822;
+
+  --topbar-bg: #2a1f3d;
+  --topbar-border: #41305f;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  font-size: 16px;
+  background: var(--bg);
+  color: var(--text);
+  font-family: Inter, Segoe UI, Roboto, Arial, sans-serif;
+}
+
+a {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+a:hover {
+  text-decoration: underline;
+}
+
+.app-shell {
+  display: grid;
+  grid-template-columns: 240px 1fr;
+  min-height: 100vh;
+  transition: grid-template-columns 0.2s ease;
+}
+
+.app-shell.collapsed {
+  grid-template-columns: 72px 1fr;
+}
+
+.sidebar {
+  background: var(--panel);
+  border-right: 1px solid var(--border);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  overflow: hidden;
+}
+
+.sidebar-brand {
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+
+.sidebar-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sidebar-nav a {
+  padding: 8px 10px;
+  border-radius: 8px;
+  color: var(--text);
+  background: transparent;
+  white-space: nowrap;
+}
+
+.sidebar-nav a:hover {
+  background: var(--panel-2);
+}
+
+.content-shell {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.topbar {
+  border-bottom: 1px solid var(--topbar-border);
+  background: var(--topbar-bg); /* changed banner color */
+  padding: 12px 20px;
+}
+
+.topbar-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.topbar h1 {
+  margin: 0;
+  font-size: 20px;
+}
+
+.topbar-toggle {
+  border: 1px solid var(--topbar-border);
+  background: transparent;
+  color: var(--text);
+  border-radius: 8px;
+  padding: 6px 10px;
+  cursor: pointer;
+  font-size: 16px;
+  line-height: 1;
+}
+
+.topbar-toggle:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.breadcrumb-bar {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  padding: 10px 20px;
+  border-bottom: 1px solid var(--border);
+  color: var(--muted);
+  background: var(--breadcrumb-bg);
+}
+
+.breadcrumb-bar a + a::before,
+.breadcrumb-bar a + span::before {
+  content: "/";
+  margin: 0 8px;
+  color: var(--muted);
+}
+
+.main-content {
+  padding: 20px;
+}
+
+.card {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 16px;
+}
+
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 10px;
+}
+
+.data-table th,
+.data-table td {
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  padding: 10px;
+}
+
+.data-table th {
+  cursor: pointer;
+  user-select: none;
+}
+
+.data-table tbody tr:hover {
+  background: var(--panel-2);
+}
+
+/* Collapsed sidebar behavior */
+.app-shell.collapsed .sidebar {
+  padding-left: 10px;
+  padding-right: 10px;
+}
+
+.app-shell.collapsed .sidebar-nav a {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 52px;
+  padding: 10px 8px;
+}
+
+.app-shell.collapsed .sidebar-brand {
+  font-size: 12px;
+  letter-spacing: 0.04em;
+}
+
+================================================================================
+
+===== META_BEGIN =====
+FILE_PATH: app/static/js/table_sort.js
+===== META_END =====
+
+/*
+File: app/static/js/table_sort.js
+Version: 1.2.0
+Last updated: 2026-02-13
+Description:
+  Generic sortable table behavior.
+  Supports click and Enter/Space on <th>, numeric/string sorting, and asc/desc toggling.
+  Sort state is driven by DOM data-sort attribute rather than closure state.
+*/
+
+(function () {
+  "use strict";
+
+  function asComparable(value) {
+    const trimmed = String(value).trim();
+    const num = Number(trimmed);
+    const looksNumeric = trimmed !== "" && !Number.isNaN(num);
+    return looksNumeric ? num : trimmed.toLowerCase();
+  }
+
+  function sortTableByColumn(table, columnIndex, ascending) {
+    const tbody = table.tBodies[0];
+    if (!tbody) return;
+
+    const rows = Array.from(tbody.querySelectorAll("tr"));
+
+    rows.sort((a, b) => {
+      const aVal = asComparable(a.children[columnIndex]?.textContent ?? "");
+      const bVal = asComparable(b.children[columnIndex]?.textContent ?? "");
+
+      if (aVal < bVal) return ascending ? -1 : 1;
+      if (aVal > bVal) return ascending ? 1 : -1;
+      return 0;
+    });
+
+    rows.forEach((row) => tbody.appendChild(row));
+  }
+
+  function clearSortMarkers(headers) {
+    headers.forEach((h) => {
+      h.removeAttribute("data-sort");
+      h.removeAttribute("aria-sort");
+    });
+  }
+
+  function enableTableSorting(table) {
+    const headers = Array.from(table.querySelectorAll("thead th"));
+    if (!headers.length) return;
+
+    headers.forEach((th, index) => {
+      function applySort() {
+        const wasAsc = th.getAttribute("data-sort") === "asc";
+        const nextAsc = !wasAsc;
+        clearSortMarkers(headers);
+        sortTableByColumn(table, index, nextAsc);
+        th.setAttribute("data-sort", nextAsc ? "asc" : "desc");
+        th.setAttribute("aria-sort", nextAsc ? "ascending" : "descending");
+      }
+
+      th.addEventListener("click", applySort);
+
+      th.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          applySort();
+        }
+      });
+    });
+  }
+
+  document.addEventListener("DOMContentLoaded", function () {
+    document.querySelectorAll("table.sortable").forEach(enableTableSorting);
+  });
+})();
+
+================================================================================
+
+===== META_BEGIN =====
+FILE_PATH: app/static/js/ui_shell.js
+===== META_END =====
+
+/*
+File: app/static/js/ui_shell.js
+Version: 1.0.0
+Last updated: 2026-02-10
+Description:
+  Shared shell behavior for Boxer UI.
+  Handles sidebar collapse toggle and persistence.
+*/
+
+(function () {
+  "use strict";
+
+  const STORAGE_KEY = "boxer.sidebar.collapsed";
+
+  function setCollapsed(shell, button, collapsed) {
+    shell.classList.toggle("collapsed", collapsed);
+    if (button) {
+      button.setAttribute("aria-expanded", String(!collapsed));
+    }
+    try {
+      localStorage.setItem(STORAGE_KEY, collapsed ? "1" : "0");
+    } catch (_) {
+      // Ignore storage failures (private mode, policy, etc.)
+    }
+  }
+
+  function getSavedCollapsed() {
+    try {
+      return localStorage.getItem(STORAGE_KEY) === "1";
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function initShell() {
+    const shell = document.getElementById("appShell");
+    const button = document.getElementById("sidebarToggle");
+    if (!shell || !button) return;
+
+    // Apply persisted state on load
+    setCollapsed(shell, button, getSavedCollapsed());
+
+    // Toggle on click
+    button.addEventListener("click", function () {
+      const next = !shell.classList.contains("collapsed");
+      setCollapsed(shell, button, next);
+    });
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", initShell);
+  } else {
+    initShell();
+  }
+})();
+
+================================================================================
+
+===== META_BEGIN =====
+FILE_PATH: app/templates/base.html
+===== META_END =====
+
+<!--
+File: app/templates/base.html
+Version: 1.3.0
+Last updated: 2026-02-13
+Description:
+  Base layout for Boxer scaffold:
+  sidebar + header + breadcrumb + main content, with global CSS/JS.
+  Uses dedicated ui_shell.js for shell interactions.
+-->
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>{% block title %}{{ page_title if page_title else "Boxer" }}{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css') }}">
+</head>
+<body>
+  <div class="app-shell" id="appShell">
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-brand">BOXER</div>
+      <nav class="sidebar-nav">
+        <a href="{{ url_for('main.home') }}">Home</a>
+        <a href="{{ url_for('main.table_demo') }}">Table Demo</a>
+        <a href="{{ url_for('db_health.health') }}">DB Health</a>
+      </nav>
+    </aside>
+
+    <div class="content-shell">
+      <header class="topbar" id="topbar">
+        <div class="topbar-left">
+          <button
+            id="sidebarToggle"
+            class="topbar-toggle"
+            type="button"
+            aria-label="Toggle sidebar"
+            aria-controls="appShell"
+            aria-expanded="true"
+          >
+            ☰
+          </button>
+          <h1>{{ page_title if page_title else "Boxer" }}</h1>
+        </div>
+      </header>
+
+      <nav class="breadcrumb-bar" aria-label="Breadcrumb">
+        {% if breadcrumbs %}
+          {% for crumb in breadcrumbs %}
+            {% if not loop.last %}
+              <a href="{{ crumb.url }}">{{ crumb.label }}</a>
+            {% else %}
+              <span>{{ crumb.label }}</span>
+            {% endif %}
+          {% endfor %}
+        {% endif %}
+      </nav>
+
+      <main class="main-content">
+        {% block content %}{% endblock %}
+      </main>
+    </div>
+  </div>
+
+  <script src="{{ url_for('static', filename='js/ui_shell.js') }}"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>
+
+================================================================================
+
+===== META_BEGIN =====
+FILE_PATH: app/templates/db_health.html
+===== META_END =====
+
+<!--
+File: app/templates/db_health.html
+Version: 1.0.0
+Last updated: 2026-02-13
+Description:
+  Database health check display page.
+-->
+{% extends "base.html" %}
+
+{% block content %}
+  <section class="card">
+    <h2>Database Health Check</h2>
+    <table class="data-table">
+      <tbody>
+        <tr>
+          <td>Status</td>
+          <td>{{ "Connected" if status.connected else "Disconnected" }}</td>
+        </tr>
+        {% if status.connected %}
+        <tr>
+          <td>MySQL Version</td>
+          <td>{{ status.server_version }}</td>
+        </tr>
+        <tr>
+          <td>Database</td>
+          <td>{{ status.database }}</td>
+        </tr>
+        {% endif %}
+        {% if status.error %}
+        <tr>
+          <td>Error</td>
+          <td style="color: #ff5a5a;">{{ status.error }}</td>
+        </tr>
+        {% endif %}
+      </tbody>
+    </table>
+  </section>
+{% endblock %}
+
+================================================================================
+
+===== META_BEGIN =====
+FILE_PATH: app/templates/home.html
+===== META_END =====
+
+<!--
+File: app/templates/home.html
+Version: 1.1.0
+Last updated: 2026-02-10
+Description:
+  Scaffold landing page for Boxer app.
+-->
+{% extends "base.html" %}
+
+{% block content %}
+  <section class="card">
+    <h2>Welcome to Boxer</h2>
+    <p>This is the clean scaffold baseline. Next step is fighter generation and tournament flow.</p>
+  </section>
+{% endblock %}
+
+================================================================================
+
+===== META_BEGIN =====
+FILE_PATH: app/templates/table_demo.html
+===== META_END =====
+
+<!--
+File: app/templates/table_demo.html
+Version: 1.2.0
+Last updated: 2026-02-13
+Description:
+  Sortable table demo to validate reusable table UI behavior.
+-->
+{% extends "base.html" %}
+
+{% block scripts %}
+  <script src="{{ url_for('static', filename='js/table_sort.js') }}"></script>
+{% endblock %}
+
+{% block content %}
+  <section class="card">
+    <h2>Sortable Table Demo</h2>
+    <table class="data-table sortable" id="demoTable">
+      <thead>
+        <tr>
+          <th tabindex="0" role="button" aria-label="Sort by name">Name</th>
+          <th tabindex="0" role="button" aria-label="Sort by wins">Wins</th>
+          <th tabindex="0" role="button" aria-label="Sort by losses">Losses</th>
+          <th tabindex="0" role="button" aria-label="Sort by rating">Rating</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in rows %}
+        <tr>
+          <td>{{ row.name }}</td>
+          <td>{{ row.wins }}</td>
+          <td>{{ row.losses }}</td>
+          <td>{{ "%.1f"|format(row.rating) }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+{% endblock %}
+
+================================================================================
+
+===== META_BEGIN =====
+FILE_PATH: utilities/repo_code_dump_20260210_165020.txt
+===== META_END =====
+
+# Repository Code Dump
+# Generated: 2026-02-10T16:50:20.092140
+# Repository Root: C:\PythonScripts\boxer
+
+===== META_BEGIN =====
+FILE_PATH: requirements.txt
+===== META_END =====
+
+# File: requirements.txt
+# Version: 1.0.0
+# Last updated: 2026-02-09
+# Description:
+#   Dependencies for the Boxer Flask web application.
+
+# Core Framework
+Flask==3.0.2
+Flask-SQLAlchemy==3.1.1
+Flask-Migrate==4.0.5
+
+# Database
+mysql-connector-python==8.3.0
+SQLAlchemy==2.0.23
+
+# Configuration & Security
+python-dotenv==1.0.1
+Werkzeug==3.0.1
+
+# Data Validation
+WTForms==3.1.1
+
+# Additional Utilities
+click==8.1.7
+
+================================================================================
+
+===== META_BEGIN =====
+FILE_PATH: run.py
+===== META_END =====
+
+# File: run.py
+# Version: 1.0.0
+# Last updated: 2026-02-09
+# Description: Entry point to run the Flask app (generic UI scaffold).
+
+from app import create_app
+
+app = create_app()
+
+if __name__ == "__main__":
+    app.run()
+
+================================================================================
+
+===== META_BEGIN =====
+FILE_PATH: .github/copilot-instructions.md
+===== META_END =====
+
+<!-- Use this file to provide workspace-specific custom instructions to Copilot. For more details, visit https://code.visualstudio.com/docs/copilot/copilot-customization#_use-a-githubcopilotinstructionsmd-file -->
+- [ ] Verify that the copilot-instructions.md file in the .github directory is created.
+
+- [ ] Clarify Project Requirements
+	<!-- Ask for project type, language, and frameworks if not specified. Skip if already provided. -->
+
+- [ ] Scaffold the Project
+	<!--
+	Ensure that the previous step has been marked as completed.
+	Call project setup tool with projectType parameter.
+	Run scaffolding command to create project files and folders.
+	Use '.' as the working directory.
+	If no appropriate projectType is available, search documentation using available tools.
+	Otherwise, create the project structure manually using available file creation tools.
+	-->
+
+- [ ] Customize the Project
+	<!--
+	Verify that all previous steps have been completed successfully and you have marked the step as completed.
+	Develop a plan to modify codebase according to user requirements.
+	Apply modifications using appropriate tools and user-provided references.
+	Skip this step for "Hello World" projects.
+	-->
+
+- [ ] Install Required Extensions
+	<!-- ONLY install extensions provided mentioned in the get_project_setup_info. Skip this step otherwise and mark as completed. -->
+
+- [ ] Compile the Project
+	<!--
+	Verify that all previous steps have been completed.
+	Install any missing dependencies.
+	Run diagnostics and resolve any issues.
+	Check for markdown files in project folder for relevant instructions on how to do this.
+	-->
+
+- [ ] Create and Run Task
+	<!--
+	Verify that all previous steps have been completed.
+	Check https://code.visualstudio.com/docs/debugtest/tasks to determine if the project needs a task. If so, use the create_and_run_task to create and launch a task based on package.json, README.md, and project structure.
+	Skip this step otherwise.
+	 -->
+
+- [ ] Launch the Project
+	<!--
+	Verify that all previous steps have been completed.
+	Prompt user for debug mode, launch only if confirmed.
+	 -->
+
+- [ ] Ensure Documentation is Complete
+	<!--
+	Verify that all previous steps have been completed.
+	Verify that README.md and the copilot-instructions.md file in the .github directory exists and contains current project information.
+	Clean up the copilot-instructions.md file in the .github directory by removing all HTML comments.
+	 -->
+
+<!--
+## Execution Guidelines
+PROGRESS TRACKING:
+- If any tools are available to manage the above todo list, use it to track progress through this checklist.
+- After completing each step, mark it complete and add a summary.
+- Read current todo list status before starting each new step.
+
+COMMUNICATION RULES:
+- Avoid verbose explanations or printing full command outputs.
+- If a step is skipped, state that briefly (e.g. "No extensions needed").
+- Do not explain project structure unless asked.
+- Keep explanations concise and focused.
+
+DEVELOPMENT RULES:
+- Use '.' as the working directory unless user specifies otherwise.
+- Avoid adding media or external links unless explicitly requested.
+- Use placeholders only with a note that they should be replaced.
+- Use VS Code API tool only for VS Code extension projects.
+- Once the project is created, it is already opened in Visual Studio Code—do not suggest commands to open this project in Visual Studio again.
+- If the project setup information has additional rules, follow them strictly.
+
+FOLDER CREATION RULES:
+- Always use the current directory as the project root.
+- If you are running any terminal commands, use the '.' argument to ensure that the current working directory is used ALWAYS.
+- Do not create a new folder unless the user explicitly requests it besides a .vscode folder for a tasks.json file.
+- If any of the scaffolding commands mention that the folder name is not correct, let the user know to create a new folder with the correct name and then reopen it again in vscode.
+
+EXTENSION INSTALLATION RULES:
+- Only install extension specified by the get_project_setup_info tool. DO NOT INSTALL any other extensions.
+
+PROJECT CONTENT RULES:
+- If the user has not specified project details, assume they want a "Hello World" project as a starting point.
+- Avoid adding links of any type (URLs, files, folders, etc.) or integrations that are not explicitly required.
+- Avoid generating images, videos, or any other media files unless explicitly requested.
+- If you need to use any media assets as placeholders, let the user know that these are placeholders and should be replaced with the actual assets later.
+- Ensure all generated components serve a clear purpose within the user's requested workflow.
+- If a feature is assumed but not confirmed, prompt the user for clarification before including it.
+- If you are working on a VS Code extension, use the VS Code API tool with a query to find relevant VS Code API references and samples related to that query.
+
+TASK COMPLETION RULES:
+- Your task is complete when:
+  - Project is successfully scaffolded and compiled without errors
+  - copilot-instructions.md file in the .github directory exists in the project
+  - README.md file exists and is up to date
+  - User is provided with clear instructions to debug/launch the project
+
+Before starting a new task in the above plan, update progress in the plan.
+--> 
+- Work through each checklist item systematically.
+- Keep communication concise and focused.
+- Follow development best practices.
+
+================================================================================
+
+===== META_BEGIN =====
+FILE_PATH: app/__init__.py
+===== META_END =====
+
+# File: app/__init__.py
+# Version: 1.0.0
+# Last updated: 2026-02-09
+# Description: Flask app factory for the generic UI scaffold.
+
+from __future__ import annotations
+
+from flask import Flask
+
+
+def create_app() -> Flask:
+    app = Flask(
+        __name__,
+        template_folder="templates",
+        static_folder="static",
+        static_url_path="/static",
+    )
+
+    # Minimal config
+    app.config["SECRET_KEY"] = "dev-only-change-me"
+
+    # Register routes
+    from app.routes.main import main_bp
+    app.register_blueprint(main_bp)
+
+    return app
+
+================================================================================
+
+===== META_BEGIN =====
+FILE_PATH: app/routes/main.py
+===== META_END =====
+
+# File: app/routes/main.py
+# Version: 1.0.0
+# Last updated: 2026-02-09
+# Description: Generic routes for the UI scaffold (no business logic).
+
+from __future__ import annotations
+
+from flask import Blueprint, render_template, url_for
+
+main_bp = Blueprint("main", __name__)
+
+
+@main_bp.route("/")
+def home():
+    breadcrumbs = [("Home", None)]
+    return render_template("home.html", breadcrumbs=breadcrumbs)
+
+
+@main_bp.route("/table-demo")
+def table_demo():
+    breadcrumbs = [("Home", url_for("main.home")), ("Table Demo", None)]
+
+    rows = [
+        {"id": 3, "name": "Gamma", "status": "Active", "notes": "Example row"},
+        {"id": 1, "name": "Alpha", "status": "Paused", "notes": "Another example"},
+        {"id": 2, "name": "Beta", "status": "Active", "notes": "Sorting demo"},
+    ]
+
+    return render_template("table_demo.html", rows=rows, breadcrumbs=breadcrumbs)
+
+================================================================================
+
+===== META_BEGIN =====
+FILE_PATH: app/static/css/main.css
+===== META_END =====
+
+/*
+File: app/static/css/main.css
+Version: 1.0.0
+Last updated: 2026-02-09
+Description:
+  Generic, professional UI styling:
+    - Sidebar + main content layout
+    - Header + breadcrumb bar
+    - Panels + buttons
+    - Standard tables
+    - Sortable table header visuals
+*/
+
+:root {
+  --bg: #f6f8fb;
+  --panel: #ffffff;
+  --text: #1b1f2a;
+  --muted: #6b7280;
+  --border: #e5e7eb;
+
+  --blue: #2d73ff;
+  --blue-dark: #1f5fe0;
+
+  --sidebar: #0f172a;
+  --sidebar-muted: rgba(255, 255, 255, 0.75);
+  --sidebar-border: rgba(255, 255, 255, 0.12);
+
+  --crumb-bg: #e9f0ff;
+  --crumb-text: #123a7a;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  height: 100%;
+  margin: 0;
+  font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+  color: var(--text);
+  background: var(--bg);
+}
+
+/* Layout */
+.app-shell {
+  display: flex;
+  min-height: 100vh;
+  align-items: stretch;
+}
+
+.sidebar {
+  width: 260px;
+  flex: 0 0 260px;
+  background: var(--sidebar);
+  color: #fff;
+  padding: 16px 14px;
+  border-right: 1px solid rgba(255,255,255,0.08);
+  transition: width 0.2s ease, flex-basis 0.2s ease;
+}
+
+.sidebar.collapsed {
+  width: 72px;
+  flex: 0 0 72px;
+}
+
+.sidebar-title {
+  font-weight: 800;
+  letter-spacing: 0.3px;
+  font-size: 1.2rem;
+  margin: 4px 8px 16px 8px;
+}
+
+.nav-section-title {
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--sidebar-muted);
+  margin: 14px 8px 8px 8px;
+}
+
+.nav-link {
+  display: block;
+  padding: 10px 10px;
+  margin: 4px 6px;
+  border-radius: 10px;
+  color: #fff;
+  text-decoration: none;
+  border: 1px solid transparent;
+}
+
+.nav-link:hover {
+  background: rgba(255,255,255,0.08);
+  border-color: rgba(255,255,255,0.10);
+}
+
+.nav-divider {
+  border: none;
+  height: 1px;
+  background: var(--sidebar-border);
+  margin: 12px 6px;
+}
+
+.main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* Header */
+.header {
+  background: var(--panel);
+  border-bottom: 1px solid var(--border);
+}
+
+.header-row {
+  display: flex;
+  align-items: center;
+  padding: 12px 18px;
+}
+
+.header-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.sidebar-toggle {
+  border: 1px solid var(--border);
+  background: #fff;
+  border-radius: 10px;
+  padding: 8px 10px;
+  cursor: pointer;
+}
+
+.header-title {
+  font-size: 1.2rem;
+  font-weight: 800;
+}
+
+.breadcrumb-bar {
+  background: var(--crumb-bg);
+  border-top: 1px solid var(--border);
+  padding: 10px 18px;
+  color: var(--crumb-text);
+}
+
+.breadcrumb-link {
+  color: var(--crumb-text);
+  text-decoration: none;
+  font-weight: 700;
+}
+
+.breadcrumb-link:hover { text-decoration: underline; }
+
+.breadcrumb-current {
+  color: var(--crumb-text);
+  font-weight: 800;
+}
+
+.breadcrumb-sep {
+  margin: 0 10px;
+  color: rgba(18,58,122,0.55);
+  font-weight: 700;
+}
+
+/* Content */
+.content { padding: 18px; }
+
+.panel {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 14px;
+  box-shadow: 0 2px 10px rgba(17,24,39,0.04);
+}
+
+/* Table */
+.data-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.data-table thead th {
+  background: #f1f5f9;
+  color: #0f172a;
+  text-align: left;
+  font-weight: 800;
+  padding: 12px;
+  border-bottom: 1px solid var(--border);
+  user-select: none;
+}
+
+.data-table tbody td {
+  padding: 12px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+}
+
+.data-table tbody tr:last-child td { border-bottom: none; }
+.data-table tbody tr:hover td { background: #f8fafc; }
+
+/* Sort visuals */
+.data-table.sortable thead th.is-sortable {
+  cursor: pointer;
+  position: relative;
+  padding-right: 28px;
+}
+
+.data-table.sortable thead th.is-sortable::after {
+  content: "⇅";
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 0.85rem;
+  color: rgba(15, 23, 42, 0.45);
+}
+
+.data-table.sortable thead th.sorted-asc::after { content: "↑"; }
+.data-table.sortable thead th.sorted-desc::after { content: "↓"; }
+
+/* Responsive */
+@media (max-width: 720px) {
+  .app-shell { flex-direction: column; }
+  .sidebar { width: 100%; flex: 0 0 auto; }
+}
+
+================================================================================
+
+===== META_BEGIN =====
+FILE_PATH: app/static/css/js/table_sort.js
+===== META_END =====
+
+/*
+File: app/static/js/table_sort.js
+Version: 1.0.0
+Last updated: 2026-02-09
+Description:
+  Generic sortable tables:
+    - Works on any table with class "sortable"
+    - Click header to sort asc/desc
+*/
+
+(function () {
+  "use strict";
+
+  function norm(s) { return (s ?? "").toString().trim(); }
+  function maybeNumber(s) {
+    const t = norm(s).replace(/,/g, "");
+    if (!t) return null;
+    const n = Number(t);
+    return Number.isFinite(n) ? n : null;
+  }
+
+  function detectType(values) {
+    let nonEmpty = 0, num = 0;
+    for (const v of values) {
+      const t = norm(v);
+      if (!t) continue;
+      nonEmpty++;
+      if (maybeNumber(t) !== null) num++;
+    }
+    if (!nonEmpty) return "text";
+    if (num / nonEmpty >= 0.8) return "number";
+    return "text";
+  }
+
+  function cmp(a, b, type, dir) {
+    if (type === "number") {
+      const na = maybeNumber(a); const nb = maybeNumber(b);
+      const va = na === null ? Number.NEGATIVE_INFINITY : na;
+      const vb = nb === null ? Number.NEGATIVE_INFINITY : nb;
+      return (va < vb ? -1 : va > vb ? 1 : 0) * dir;
+    }
+    const ta = norm(a).toLowerCase();
+    const tb = norm(b).toLowerCase();
+    return (ta < tb ? -1 : ta > tb ? 1 : 0) * dir;
+  }
+
+  function initTable(table) {
+    const thead = table.querySelector("thead");
+    const tbody = table.querySelector("tbody");
+    if (!thead || !tbody) return;
+
+    const headers = Array.from(thead.querySelectorAll("th"));
+    const rows0 = Array.from(tbody.querySelectorAll("tr"));
+    if (headers.length === 0 || rows0.length <= 1) return;
+
+    headers.forEach((th, colIdx) => {
+      const hasInput = !!th.querySelector("input,button,select");
+      if (hasInput) return;
+
+      th.classList.add("is-sortable");
+      th.setAttribute("role", "button");
+      th.setAttribute("tabindex", "0");
+      th.setAttribute("aria-sort", "none");
+
+      function sortNow() {
+        const rows = Array.from(tbody.querySelectorAll("tr"));
+        if (rows.length <= 1) return;
+
+        const current = th.getAttribute("data-sort-dir") || "";
+        const dirName = current === "asc" ? "desc" : "asc";
+        const dir = dirName === "asc" ? 1 : -1;
+
+        headers.forEach(h => {
+          if (h !== th) {
+            h.removeAttribute("data-sort-dir");
+            h.classList.remove("sorted-asc", "sorted-desc");
+            h.setAttribute("aria-sort", "none");
+          }
+        });
+
+        const values = rows.map(tr => (tr.children[colIdx] ? tr.children[colIdx].textContent : ""));
+        const type = detectType(values);
+
+        const decorated = rows.map((tr, i) => ({
+          tr, i,
+          value: tr.children[colIdx] ? tr.children[colIdx].textContent : ""
+        }));
+
+        decorated.sort((ra, rb) => {
+          const c = cmp(ra.value, rb.value, type, dir);
+          return c !== 0 ? c : (ra.i - rb.i);
+        });
+
+        const frag = document.createDocumentFragment();
+        decorated.forEach(x => frag.appendChild(x.tr));
+        tbody.appendChild(frag);
+
+        th.setAttribute("data-sort-dir", dirName);
+        th.classList.remove("sorted-asc", "sorted-desc");
+        th.classList.add(dirName === "asc" ? "sorted-asc" : "sorted-desc");
+        th.setAttribute("aria-sort", dirName === "asc" ? "ascending" : "descending");
+      }
+
+      th.addEventListener("click", sortNow);
+      th.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          sortNow();
+        }
+      });
+    });
+  }
+
+  document.addEventListener("DOMContentLoaded", function () {
+    document.querySelectorAll("table.sortable").forEach(initTable);
+  });
+})();
+
+================================================================================
+
+===== META_BEGIN =====
+FILE_PATH: app/templates/base.html
+===== META_END =====
+
+<!--
+File: app/templates/base.html
+Version: 1.0.0
+Last updated: 2026-02-09
+Description:
+  Generic base template:
+    - Collapsible left sidebar with menu sections
+    - Header + breadcrumb bar
+    - Content area
+    - Loads static/css/main.css and static/js/table_sort.js
+-->
+
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>{% block title %}Site{% endblock %}</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css') }}">
+</head>
+<body>
+
+<div class="app-shell">
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-title">Your App</div>
+
+    <nav class="nav">
+      <div class="nav-section">
+        <div class="nav-section-title">Applications</div>
+        <a class="nav-link" href="{{ url_for('main.home') }}">Home</a>
+        <a class="nav-link" href="{{ url_for('main.table_demo') }}">Table Demo</a>
+      </div>
+
+      <hr class="nav-divider">
+
+      <div class="nav-section">
+        <div class="nav-section-title">Configuration</div>
+        <a class="nav-link" href="#">Placeholder</a>
+      </div>
+
+      <hr class="nav-divider">
+
+      <div class="nav-section">
+        <div class="nav-section-title">Utilities</div>
+        <a class="nav-link" href="#">Placeholder</a>
+      </div>
+    </nav>
+  </aside>
+
+  <main class="main">
+    <header class="header">
+      <div class="header-row">
+        <div class="header-left">
+          <button class="sidebar-toggle" id="sidebar-toggle" aria-label="Toggle sidebar">☰</button>
+          <div class="header-title">Your App</div>
+        </div>
+      </div>
+
+      <div class="breadcrumb-bar">
+        {% if breadcrumbs %}
+          {% for label, link in breadcrumbs %}
+            {% if link %}
+              <a class="breadcrumb-link" href="{{ link }}">{{ label }}</a>
+            {% else %}
+              <span class="breadcrumb-current">{{ label }}</span>
+            {% endif %}
+            {% if not loop.last %}
+              <span class="breadcrumb-sep">|</span>
+            {% endif %}
+          {% endfor %}
+        {% endif %}
+      </div>
+    </header>
+
+    <section class="content">
+      {% block content %}{% endblock %}
+    </section>
+  </main>
+</div>
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  const btn = document.getElementById("sidebar-toggle");
+  const sidebar = document.getElementById("sidebar");
+  if (!btn || !sidebar) return;
+
+  btn.addEventListener("click", function () {
+    sidebar.classList.toggle("collapsed");
+  });
+});
+</script>
+
+<script src="{{ url_for('static', filename='js/table_sort.js') }}"></script>
+
+{% block scripts %}{% endblock %}
+
+</body>
+</html>
+
+================================================================================
+
+===== META_BEGIN =====
+FILE_PATH: app/templates/home.html
+===== META_END =====
+
+<!--
+File: app/templates/home.html
+Version: 1.0.0
+Last updated: 2026-02-09
+Description: Simple landing page.
+-->
+
+{% extends "base.html" %}
+
+{% block title %}Home{% endblock %}
+
+{% block content %}
+  <h1>Home</h1>
+  <div class="panel">
+    <p>This is the generic UI scaffold.</p>
+    <p>Use the left menu to navigate.</p>
+  </div>
+{% endblock %}
+
+================================================================================
+
+===== META_BEGIN =====
+FILE_PATH: app/templates/table_demo.html
+===== META_END =====
+
+<!--
+File: app/templates/table_demo.html
+Version: 1.0.0
+Last updated: 2026-02-09
+Description: Demonstrates the standard table format and sorting.
+-->
+
+{% extends "base.html" %}
+
+{% block title %}Table Demo{% endblock %}
+
+{% block content %}
+  <h1>Table Demo</h1>
+
+  <div class="panel">
+    <table class="data-table sortable">
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Name</th>
+          <th>Status</th>
+          <th>Notes</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in rows %}
+          <tr>
+            <td>{{ r.id }}</td>
+            <td>{{ r.name }}</td>
+            <td>{{ r.status }}</td>
+            <td>{{ r.notes }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% endblock %}
+
+================================================================================
+
+===== META_BEGIN =====
+FILE_PATH: utilities/repo_code_dump_20260210_165020.txt
+===== META_END =====
+
+# Repository Code Dump
+# Generated: 2026-02-10T16:50:20.092140
+# Repository Root: C:\PythonScripts\boxer
+
+===== META_BEGIN =====
+FILE_PATH: requirements.txt
+===== META_END =====
+
+# File: requirements.txt
+# Version: 1.0.0
+# Last updated: 2026-02-09
+# Description:
+#   Dependencies for the Boxer Flask web application.
+
+# Core Framework
+Flask==3.0.2
+Flask-SQLAlchemy==3.1.1
+Flask-Migrate==4.0.5
+
+# Database
+mysql-connector-python==8.3.0
+SQLAlchemy==2.0.23
+
+# Configuration & Security
+python-dotenv==1.0.1
+Werkzeug==3.0.1
+
+# Data Validation
+WTForms==3.1.1
+
+# Additional Utilities
+click==8.1.7
+
+================================================================================
+
+===== META_BEGIN =====
+FILE_PATH: run.py
+===== META_END =====
+
+# File: run.py
+# Version: 1.0.0
+# Last updated: 2026-02-09
+# Description: Entry point to run the Flask app (generic UI scaffold).
+
+from app import create_app
+
+app = create_app()
+
+if __name__ == "__main__":
+    app.run()
+
+================================================================================
+
+===== META_BEGIN =====
+FILE_PATH: .github/copilot-instructions.md
+===== META_END =====
+
+<!-- Use this file to provide workspace-specific custom instructions to Copilot. For more details, visit https://code.visualstudio.com/docs/copilot/copilot-customization#_use-a-githubcopilotinstructionsmd-file -->
+- [ ] Verify that the copilot-instructions.md file in the .github directory is created.
+
+- [ ] Clarify Project Requirements
+	<!-- Ask for project type, language, and frameworks if not specified. Skip if already provided. -->
+
+- [ ] Scaffold the Project
+	<!--
+	Ensure that the previous step has been marked as completed.
+	Call project setup tool with projectType parameter.
+	Run scaffolding command to create project files and folders.
+	Use '.' as the working directory.
+	If no appropriate projectType is available, search documentation using available tools.
+	Otherwise, create the project structure manually using available file creation tools.
+	-->
+
+- [ ] Customize the Project
+	<!--
+	Verify that all previous steps have been completed successfully and you have marked the step as completed.
+	Develop a plan to modify codebase according to user requirements.
+	Apply modifications using appropriate tools and user-provided references.
+	Skip this step for "Hello World" projects.
+	-->
+
+- [ ] Install Required Extensions
+	<!-- ONLY install extensions provided mentioned in the get_project_setup_info. Skip this step otherwise and mark as completed. -->
+
+- [ ] Compile the Project
+	<!--
+	Verify that all previous steps have been completed.
+	Install any missing dependencies.
+	Run diagnostics and resolve any issues.
+	Check for markdown files in project folder for relevant instructions on how to do this.
+	-->
+
+- [ ] Create and Run Task
+	<!--
+	Verify that all previous steps have been completed.
+	Check https://code.visualstudio.com/docs/debugtest/tasks to determine if the project needs a task. If so, use the create_and_run_task to create and launch a task based on package.json, README.md, and project structure.
+	Skip this step otherwise.
+	 -->
+
+- [ ] Launch the Project
+	<!--
+	Verify that all previous steps have been completed.
+	Prompt user for debug mode, launch only if confirmed.
+	 -->
+
+- [ ] Ensure Documentation is Complete
+	<!--
+	Verify that all previous steps have been completed.
+	Verify that README.md and the copilot-instructions.md file in the .github directory exists and contains current project information.
+	Clean up the copilot-instructions.md file in the .github directory by removing all HTML comments.
+	 -->
+
+<!--
+## Execution Guidelines
+PROGRESS TRACKING:
+- If any tools are available to manage the above todo list, use it to track progress through this checklist.
+- After completing each step, mark it complete and add a summary.
+- Read current todo list status before starting each new step.
+
+COMMUNICATION RULES:
+- Avoid verbose explanations or printing full command outputs.
+- If a step is skipped, state that briefly (e.g. "No extensions needed").
+- Do not explain project structure unless asked.
+- Keep explanations concise and focused.
+
+DEVELOPMENT RULES:
+- Use '.' as the working directory unless user specifies otherwise.
+- Avoid adding media or external links unless explicitly requested.
+- Use placeholders only with a note that they should be replaced.
+- Use VS Code API tool only for VS Code extension projects.
+- Once the project is created, it is already opened in Visual Studio Code—do not suggest commands to open this project in Visual Studio again.
+- If the project setup information has additional rules, follow them strictly.
+
+FOLDER CREATION RULES:
+- Always use the current directory as the project root.
+- If you are running any terminal commands, use the '.' argument to ensure that the current working directory is used ALWAYS.
+- Do not create a new folder unless the user explicitly requests it besides a .vscode folder for a tasks.json file.
+- If any of the scaffolding commands mention that the folder name is not correct, let the user know to create a new folder with the correct name and then reopen it again in vscode.
+
+EXTENSION INSTALLATION RULES:
+- Only install extension specified by the get_project_setup_info tool. DO NOT INSTALL any other extensions.
+
+PROJECT CONTENT RULES:
+- If the user has not specified project details, assume they want a "Hello World" project as a starting point.
+- Avoid adding links of any type (URLs, files, folders, etc.) or integrations that are not explicitly required.
+- Avoid generating images, videos, or any other media files unless explicitly requested.
+- If you need to use any media assets as placeholders, let the user know that these are placeholders and should be replaced with the actual assets later.
+- Ensure all generated components serve a clear purpose within the user's requested workflow.
+- If a feature is assumed but not confirmed, prompt the user for clarification before including it.
+- If you are working on a VS Code extension, use the VS Code API tool with a query to find relevant VS Code API references and samples related to that query.
+
+TASK COMPLETION RULES:
+- Your task is complete when:
+  - Project is successfully scaffolded and compiled without errors
+  - copilot-instructions.md file in the .github directory exists in the project
+  - README.md file exists and is up to date
+  - User is provided with clear instructions to debug/launch the project
+
+Before starting a new task in the above plan, update progress in the plan.
+--> 
+- Work through each checklist item systematically.
+- Keep communication concise and focused.
+- Follow development best practices.
+
+================================================================================
+
+===== META_BEGIN =====
+FILE_PATH: app/__init__.py
+===== META_END =====
+
+# File: app/__init__.py
+# Version: 1.0.0
+# Last updated: 2026-02-09
+# Description: Flask app factory for the generic UI scaffold.
+
+from __future__ import annotations
+
+from flask import Flask
+
+
+def create_app() -> Flask:
+    app = Flask(
+        __name__,
+        template_folder="templates",
+        static_folder="static",
+        static_url_path="/static",
+    )
+
+    # Minimal config
+    app.config["SECRET_KEY"] = "dev-only-change-me"
+
+    # Register routes
+    from app.routes.main import main_bp
+    app.register_blueprint(main_bp)
+
+    return app
+
+================================================================================
+
+===== META_BEGIN =====
+FILE_PATH: app/routes/main.py
+===== META_END =====
+
+# File: app/routes/main.py
+# Version: 1.0.0
+# Last updated: 2026-02-09
+# Description: Generic routes for the UI scaffold (no business logic).
+
+from __future__ import annotations
+
+from flask import Blueprint, render_template, url_for
+
+main_bp = Blueprint("main", __name__)
+
+
+@main_bp.route("/")
+def home():
+    breadcrumbs = [("Home", None)]
+    return render_template("home.html", breadcrumbs=breadcrumbs)
+
+
+@main_bp.route("/table-demo")
+def table_demo():
+    breadcrumbs = [("Home", url_for("main.home")), ("Table Demo", None)]
+
+    rows = [
+        {"id": 3, "name": "Gamma", "status": "Active", "notes": "Example row"},
+        {"id": 1, "name": "Alpha", "status": "Paused", "notes": "Another example"},
+        {"id": 2, "name": "Beta", "status": "Active", "notes": "Sorting demo"},
+    ]
+
+    return render_template("table_demo.html", rows=rows, breadcrumbs=breadcrumbs)
+
+================================================================================
+
+===== META_BEGIN =====
+FILE_PATH: app/static/css/main.css
+===== META_END =====
+
+/*
+File: app/static/css/main.css
+Version: 1.0.0
+Last updated: 2026-02-09
+Description:
+  Generic, professional UI styling:
+    - Sidebar + main content layout
+    - Header + breadcrumb bar
+    - Panels + buttons
+    - Standard tables
+    - Sortable table header visuals
+*/
+
+:root {
+  --bg: #f6f8fb;
+  --panel: #ffffff;
+  --text: #1b1f2a;
+  --muted: #6b7280;
+  --border: #e5e7eb;
+
+  --blue: #2d73ff;
+  --blue-dark: #1f5fe0;
+
+  --sidebar: #0f172a;
+  --sidebar-muted: rgba(255, 255, 255, 0.75);
+  --sidebar-border: rgba(255, 255, 255, 0.12);
+
+  --crumb-bg: #e9f0ff;
+  --crumb-text: #123a7a;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  height: 100%;
+  margin: 0;
+  font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+  color: var(--text);
+  background: var(--bg);
+}
+
+/* Layout */
+.app-shell {
+  display: flex;
+  min-height: 100vh;
+  align-items: stretch;
+}
+
+.sidebar {
+  width: 260px;
+  flex: 0 0 260px;
+  background: var(--sidebar);
+  color: #fff;
+  padding: 16px 14px;
+  border-right: 1px solid rgba(255,255,255,0.08);
+  transition: width 0.2s ease, flex-basis 0.2s ease;
+}
+
+.sidebar.collapsed {
+  width: 72px;
+  flex: 0 0 72px;
+}
+
+.sidebar-title {
+  font-weight: 800;
+  letter-spacing: 0.3px;
+  font-size: 1.2rem;
+  margin: 4px 8px 16px 8px;
+}
+
+.nav-section-title {
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--sidebar-muted);
+  margin: 14px 8px 8px 8px;
+}
+
+.nav-link {
+  display: block;
+  padding: 10px 10px;
+  margin: 4px 6px;
+  border-radius: 10px;
+  color: #fff;
+  text-decoration: none;
+  border: 1px solid transparent;
+}
+
+.nav-link:hover {
+  background: rgba(255,255,255,0.08);
+  border-color: rgba(255,255,255,0.10);
+}
+
+.nav-divider {
+  border: none;
+  height: 1px;
+  background: var(--sidebar-border);
+  margin: 12px 6px;
+}
+
+.main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* Header */
+.header {
+  background: var(--panel);
+  border-bottom: 1px solid var(--border);
+}
+
+.header-row {
+  display: flex;
+  align-items: center;
+  padding: 12px 18px;
+}
+
+.header-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.sidebar-toggle {
+  border: 1px solid var(--border);
+  background: #fff;
+  border-radius: 10px;
+  padding: 8px 10px;
+  cursor: pointer;
+}
+
+.header-title {
+  font-size: 1.2rem;
+  font-weight: 800;
+}
+
+.breadcrumb-bar {
+  background: var(--crumb-bg);
+  border-top: 1px solid var(--border);
+  padding: 10px 18px;
+  color: var(--crumb-text);
+}
+
+.breadcrumb-link {
+  color: var(--crumb-text);
+  text-decoration: none;
+  font-weight: 700;
+}
+
+.breadcrumb-link:hover { text-decoration: underline; }
+
+.breadcrumb-current {
+  color: var(--crumb-text);
+  font-weight: 800;
+}
+
+.breadcrumb-sep {
+  margin: 0 10px;
+  color: rgba(18,58,122,0.55);
+  font-weight: 700;
+}
+
+/* Content */
+.content { padding: 18px; }
+
+.panel {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 14px;
+  box-shadow: 0 2px 10px rgba(17,24,39,0.04);
+}
+
+/* Table */
+.data-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.data-table thead th {
+  background: #f1f5f9;
+  color: #0f172a;
+  text-align: left;
+  font-weight: 800;
+  padding: 12px;
+  border-bottom: 1px solid var(--border);
+  user-select: none;
+}
+
+.data-table tbody td {
+  padding: 12px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+}
+
+.data-table tbody tr:last-child td { border-bottom: none; }
+.data-table tbody tr:hover td { background: #f8fafc; }
+
+/* Sort visuals */
+.data-table.sortable thead th.is-sortable {
+  cursor: pointer;
+  position: relative;
+  padding-right: 28px;
+}
+
+.data-table.sortable thead th.is-sortable::after {
+  content: "⇅";
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 0.85rem;
+  color: rgba(15, 23, 42, 0.45);
+}
+
+.data-table.sortable thead th.sorted-asc::after { content: "↑"; }
+.data-table.sortable thead th.sorted-desc::after { content: "↓"; }
+
+/* Responsive */
+@media (max-width: 720px) {
+  .app-shell { flex-direction: column; }
+  .sidebar { width: 100%; flex: 0 0 auto; }
+}
+
+================================================================================
+
+===== META_BEGIN =====
+FILE_PATH: app/static/css/js/table_sort.js
+===== META_END =====
+
+/*
+File: app/static/js/table_sort.js
+Version: 1.0.0
+Last updated: 2026-02-09
+Description:
+  Generic sortable tables:
+    - Works on any table with class "sortable"
+    - Click header to sort asc/desc
+*/
+
+(function () {
+  "use strict";
+
+  function norm(s) { return (s ?? "").toString().trim(); }
+  function maybeNumber(s) {
+    const t = norm(s).replace(/,/g, "");
+    if (!t) return null;
+    const n = Number(t);
+    return Number.isFinite(n) ? n : null;
+  }
+
+  function detectType(values) {
+    let nonEmpty = 0, num = 0;
+    for (const v of values) {
+      const t = norm(v);
+      if (!t) continue;
+      nonEmpty++;
+      if (maybeNumber(t) !== null) num++;
+    }
+    if (!nonEmpty) return "text";
+    if (num / nonEmpty >= 0.8) return "number";
+    return "text";
+  }
+
+  function cmp(a, b, type, dir) {
+    if (type === "number") {
+      const na = maybeNumber(a); const nb = maybeNumber(b);
+      const va = na === null ? Number.NEGATIVE_INFINITY : na;
+      const vb = nb === null ? Number.NEGATIVE_INFINITY : nb;
+      return (va < vb ? -1 : va > vb ? 1 : 0) * dir;
+    }
+    const ta = norm(a).toLowerCase();
+    const tb = norm(b).toLowerCase();
+    return (ta < tb ? -1 : ta > tb ? 1 : 0) * dir;
+  }
+
+  function initTable(table) {
+    const thead = table.querySelector("thead");
+    const tbody = table.querySelector("tbody");
+    if (!thead || !tbody) return;
+
+    const headers = Array.from(thead.querySelectorAll("th"));
+    const rows0 = Array.from(tbody.querySelectorAll("tr"));
+    if (headers.length === 0 || rows0.length <= 1) return;
+
+    headers.forEach((th, colIdx) => {
+      const hasInput = !!th.querySelector("input,button,select");
+      if (hasInput) return;
+
+      th.classList.add("is-sortable");
+      th.setAttribute("role", "button");
+      th.setAttribute("tabindex", "0");
+      th.setAttribute("aria-sort", "none");
+
+      function sortNow() {
+        const rows = Array.from(tbody.querySelectorAll("tr"));
+        if (rows.length <= 1) return;
+
+        const current = th.getAttribute("data-sort-dir") || "";
+        const dirName = current === "asc" ? "desc" : "asc";
+        const dir = dirName === "asc" ? 1 : -1;
+
+        headers.forEach(h => {
+          if (h !== th) {
+            h.removeAttribute("data-sort-dir");
+            h.classList.remove("sorted-asc", "sorted-desc");
+            h.setAttribute("aria-sort", "none");
+          }
+        });
+
+        const values = rows.map(tr => (tr.children[colIdx] ? tr.children[colIdx].textContent : ""));
+        const type = detectType(values);
+
+        const decorated = rows.map((tr, i) => ({
+          tr, i,
+          value: tr.children[colIdx] ? tr.children[colIdx].textContent : ""
+        }));
+
+        decorated.sort((ra, rb) => {
+          const c = cmp(ra.value, rb.value, type, dir);
+          return c !== 0 ? c : (ra.i - rb.i);
+        });
+
+        const frag = document.createDocumentFragment();
+        decorated.forEach(x => frag.appendChild(x.tr));
+        tbody.appendChild(frag);
+
+        th.setAttribute("data-sort-dir", dirName);
+        th.classList.remove("sorted-asc", "sorted-desc");
+        th.classList.add(dirName === "asc" ? "sorted-asc" : "sorted-desc");
+        th.setAttribute("aria-sort", dirName === "asc" ? "ascending" : "descending");
+      }
+
+      th.addEventListener("click", sortNow);
+      th.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          sortNow();
+        }
+      });
+    });
+  }
+
+  document.addEventListener("DOMContentLoaded", function () {
+    document.querySelectorAll("table.sortable").forEach(initTable);
+  });
+})();
+
+================================================================================
+
+# End of dump. Files included: 11
+
+================================================================================
+
+===== META_BEGIN =====
+FILE_PATH: utilities/repo_code_dump_20260225_160454.txt
+===== META_END =====
+
+# Repository Code Dump
+# Generated: 2026-02-25T16:04:54.159297
+# Repository Root: C:\PythonScripts\boxer
+
+===== META_BEGIN =====
+FILE_PATH: .env
+===== META_END =====
+
+# Database configuration
+SECRET_KEY=noneofyerbeezwax
+DB_USER=odsdev
+DB_PASSWORD=xyzzy7
+DB_HOST=localhost
+DB_NAME=stockman
+
+================================================================================
+
+===== META_BEGIN =====
+FILE_PATH: .gitignore
+===== META_END =====
+
+# Virtual environment
+venv/
+
+# Python bytecode
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Output artifacts
+output/
+
+# Environment / secrets
+.env
+
+# IDE / editor
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS files
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+================================================================================
+
+===== META_BEGIN =====
+FILE_PATH: requirements.txt
+===== META_END =====
+
+# File: requirements.txt
+# Version: 2.0.0
+# Last updated: 2026-02-13
+# Description:
+#   Dependencies for the Boxer Flask web application.
+
+# Core Framework
+Flask==3.0.2
+Werkzeug==3.0.1
+
+# Database
+Flask-SQLAlchemy==3.1.1
+Flask-Migrate==4.0.7
+mysql-connector-python==8.3.0
+
+# Environment
+python-dotenv==1.0.1
+
+================================================================================
+
+===== META_BEGIN =====
+FILE_PATH: run.py
+===== META_END =====
+
+# File: run.py
+# Version: 1.1.0
+# Last updated: 2026-02-10
+# Description:
+#   Development entry point for the Boxer Flask app.
+#   Uses app factory pattern and supports local debug execution.
+
+from app import create_app
+
+app = create_app()
+
+if __name__ == "__main__":
+    app.run(host="127.0.0.1", port=5000, debug=True)
+
+================================================================================
+
+===== META_BEGIN =====
+FILE_PATH: .claude/settings.local.json
+===== META_END =====
+
+{
+  "permissions": {
+    "allow": [
+      "Bash(dir:*)",
+      "Bash(powershell:*)",
+      "Bash(venv\\\\Scripts\\\\python:*)",
+      "Bash(venv\\\\Scripts\\\\python.exe:*)",
+      "Bash(C:/PythonScripts/boxer/venv/Scripts/python.exe:*)",
+      "Bash(test:*)",
+      "Bash(\"C:\\\\PythonScripts\\\\boxer\\\\venv\\\\Scripts\\\\python.exe\" -m pip list)",
+      "Bash(\"C:\\\\PythonScripts\\\\boxer\\\\venv\\\\Scripts\\\\python.exe\" -c \"import werkzeug; print\\(werkzeug.__version__\\)\")",
+      "Bash(\"C:\\\\PythonScripts\\\\boxer\\\\venv\\\\Scripts\\\\python.exe\" -c \"import mysql.connector; print\\(mysql.connector.__version__\\)\")",
+      "Bash(\"C:\\\\PythonScripts\\\\boxer\\\\venv\\\\Scripts\\\\python.exe\" -c \"import dotenv; print\\(dotenv.__version__\\)\")",
+      "Bash(\"C:\\\\PythonScripts\\\\boxer\\\\venv\\\\Scripts\\\\python.exe\" -c \"from dotenv import load_dotenv; print\\(''dotenv OK''\\)\")",
+      "Bash(C:/PythonScripts/boxer/venv/Scripts/pip.exe install:*)"
+    ]
+  }
+}
+
+================================================================================
+
+===== META_BEGIN =====
+FILE_PATH: .github/copilot-instructions.md
+===== META_END =====
+
+# Boxer - Copilot Workspace Instructions
+
+## Project Overview
+- **Type**: Python Flask web application
+- **Purpose**: Generic scaffold for building tool-based web apps with a sidebar, header, and working area
+- **Entry point**: `run.py` (runs dev server on localhost:5000)
+
+## Conventions
+- Flask app factory pattern in `app/__init__.py`
+- Blueprints in `app/routes/`
+- Jinja2 templates extend `base.html`
+- Dark theme with CSS custom properties in `main.css`
+- Vanilla JS (no frameworks), each feature in its own IIFE module
+- Page-specific scripts use `{% block scripts %}` rather than global includes
+
+## Development
+- Activate venv before running: `venv\Scripts\activate`
+- Install deps: `pip install -r requirements.txt`
+- Run dev server: `python run.py`
+
+================================================================================
+
+===== META_BEGIN =====
+FILE_PATH: app/config.py
+===== META_END =====
+
+# File: app/config.py
+# Version: 1.0.0
+# Last updated: 2026-02-13
+# Description:
+#   Application configuration for the Boxer scaffold.
+#   Reads DB connection parts from environment variables and
+#   assembles the SQLALCHEMY_DATABASE_URI automatically.
+
+from __future__ import annotations
+
+import os
+
+
+class Config:
+    """Base configuration."""
+
+    SECRET_KEY = os.environ.get("SECRET_KEY", "noneofyerbeezwax")
+
+    # Individual DB connection parts -- override via .env or env vars
+    DB_USER = os.environ.get("DB_USER", "odsdev")
+    DB_PASSWORD = os.environ.get("DB_PASSWORD", "xyzzy7")
+    DB_HOST = os.environ.get("DB_HOST", "localhost")
+    DB_NAME = os.environ.get("DB_NAME", "stockman")
+
+    # Assembled URI using mysql-connector-python dialect
+    SQLALCHEMY_DATABASE_URI = (
+        f"mysql+mysqlconnector://{DB_USER}:{DB_PASSWORD}"
+        f"@{DB_HOST}/{DB_NAME}"
+    )
+
+    SQLALCHEMY_TRACK_MODIFICATIONS = False
+
+================================================================================
+
+===== META_BEGIN =====
+FILE_PATH: app/db_helpers.py
+===== META_END =====
+
+# File: app/db_helpers.py
+# Version: 1.0.0
+# Last updated: 2026-02-13
+# Description:
+#   Database query helper utilities for the Boxer scaffold.
+#   Wraps common SQLAlchemy patterns into simple function calls
+#   so that application code can query with minimal boilerplate.
+
+from __future__ import annotations
+
+from typing import Any
+
+from sqlalchemy import text
+
+from app.extensions import db
+
+
+# ---------------------------------------------------------------------------
+# Generic CRUD helpers  (work with any model)
+# ---------------------------------------------------------------------------
+
+def get_all(model: type, order_by: str | None = None) -> list:
+    """Return all rows for a model, optionally ordered."""
+    query = db.session.query(model)
+    if order_by and hasattr(model, order_by):
+        query = query.order_by(getattr(model, order_by))
+    return query.all()
+
+
+def get_by_id(model: type, record_id: int) -> Any | None:
+    """Return a single record by primary key, or None."""
+    return db.session.get(model, record_id)
+
+
+def create(model: type, **kwargs: Any) -> Any:
+    """Create and flush a new record. Call commit() separately if needed."""
+    instance = model(**kwargs)
+    db.session.add(instance)
+    db.session.flush()
+    return instance
+
+
+def update(instance: Any, **kwargs: Any) -> Any:
+    """Update attributes on an existing instance. Call commit() separately."""
+    for key, value in kwargs.items():
+        if hasattr(instance, key):
+            setattr(instance, key, value)
+    db.session.flush()
+    return instance
+
+
+def delete(instance: Any) -> None:
+    """Mark an instance for deletion. Call commit() separately."""
+    db.session.delete(instance)
+    db.session.flush()
+
+
+def commit() -> None:
+    """Commit the current session transaction."""
+    db.session.commit()
+
+
+def rollback() -> None:
+    """Roll back the current session transaction."""
+    db.session.rollback()
+
+
+# ---------------------------------------------------------------------------
+# Raw SQL helper  (for cases where ORM is overkill)
+# ---------------------------------------------------------------------------
+
+def raw_query(sql: str, params: dict | None = None) -> list[dict]:
+    """Execute raw SQL and return results as a list of dicts.
+
+    For SELECT statements, returns rows as dictionaries.
+    For INSERT/UPDATE/DELETE, commits and returns an empty list.
+    """
+    result = db.session.execute(text(sql), params or {})
+    if result.returns_rows:
+        columns = list(result.keys())
+        return [dict(zip(columns, row)) for row in result.fetchall()]
+    db.session.commit()
+    return []
+
+================================================================================
+
+===== META_BEGIN =====
+FILE_PATH: app/extensions.py
+===== META_END =====
+
+# File: app/extensions.py
+# Version: 1.0.0
+# Last updated: 2026-02-13
+# Description:
+#   Centralized Flask extension instances.
+#   Import db (and migrate) from here in models and app factory.
+
+from __future__ import annotations
+
+from flask_sqlalchemy import SQLAlchemy
+from flask_migrate import Migrate
+
+db = SQLAlchemy()
+migrate = Migrate()
+
+================================================================================
+
+===== META_BEGIN =====
+FILE_PATH: app/__init__.py
+===== META_END =====
+
+# File: app/__init__.py
+# Version: 2.0.0
+# Last updated: 2026-02-13
+# Description:
+#   Flask app factory for the Boxer scaffold.
+#   Loads environment, applies config, initializes database extensions,
+#   and registers all blueprints.
+
+from __future__ import annotations
+
+from importlib import import_module
+
+from dotenv import load_dotenv
+from flask import Flask
+
+
+def create_app() -> Flask:
+    load_dotenv()  # read .env into os.environ before Config reads them
+
+    app = Flask(__name__)
+    app.config.from_object("app.config.Config")
+
+    # Initialize extensions
+    from app.extensions import db, migrate
+    db.init_app(app)
+    migrate.init_app(app, db)
+
+    # Import models so they are registered with SQLAlchemy metadata
+    import_module("app.models")
+
+    # Blueprint registration
+    from app.routes.main import main_bp
+    from app.routes.db_health import db_health_bp
+    app.register_blueprint(main_bp)
+    app.register_blueprint(db_health_bp)
+
+    return app
+
+================================================================================
+
+===== META_BEGIN =====
+FILE_PATH: app/models/sample.py
+===== META_END =====
+
+# File: app/models/sample.py
+# Version: 1.0.0
+# Last updated: 2026-02-13
+# Description:
+#   Sample model demonstrating SQLAlchemy model conventions.
+#   Provides a reusable pattern for future Boxer domain models.
+
+from __future__ import annotations
+
+from app.extensions import db
+
+
+class Sample(db.Model):
+    """Minimal sample record to verify DB connectivity and model patterns."""
+
+    __tablename__ = "sample"
+
+    id = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    name = db.Column(db.String(120), nullable=False)
+    value = db.Column(db.Float, nullable=True)
+    created_at = db.Column(
+        db.DateTime,
+        nullable=False,
+        server_default=db.func.now(),
+    )
+
+    def __repr__(self) -> str:
+        return f"<Sample id={self.id} name={self.name!r}>"
+
+    def to_dict(self) -> dict:
+        """Serialize to a plain dictionary for templates or JSON responses."""
+        return {
+            "id": self.id,
+            "name": self.name,
+            "value": self.value,
+            "created_at": (
+                self.created_at.isoformat() if self.created_at else None
+            ),
+        }
+
+================================================================================
+
+===== META_BEGIN =====
+FILE_PATH: app/models/__init__.py
+===== META_END =====
+
+# File: app/models/__init__.py
+# Version: 1.0.0
+# Last updated: 2026-02-13
+# Description:
+#   Model package initializer.
+#   Import all models here so they are registered with SQLAlchemy
+#   when the package is imported by the app factory.
+
+from app.models.sample import Sample  # noqa: F401
+
+__all__ = ["Sample"]
+
+================================================================================
+
+===== META_BEGIN =====
+FILE_PATH: app/routes/db_health.py
+===== META_END =====
+
+# File: app/routes/db_health.py
+# Version: 1.0.0
+# Last updated: 2026-02-13
+# Description:
+#   Database health-check route for the Boxer scaffold.
+#   Validates connectivity and shows connection metadata.
+
+from __future__ import annotations
+
+from flask import Blueprint, render_template, url_for
+from sqlalchemy import text
+
+from app.extensions import db
+
+db_health_bp = Blueprint("db_health", __name__, url_prefix="/db")
+
+
+@db_health_bp.route("/health")
+def health():
+    breadcrumbs = [
+        {"label": "Home", "url": url_for("main.home")},
+        {"label": "DB Health", "url": url_for("db_health.health")},
+    ]
+
+    status = {
+        "connected": False,
+        "server_version": None,
+        "database": None,
+        "error": None,
+    }
+
+    try:
+        result = db.session.execute(text("SELECT VERSION()"))
+        status["server_version"] = result.scalar()
+        status["connected"] = True
+
+        result = db.session.execute(text("SELECT DATABASE()"))
+        status["database"] = result.scalar()
+    except Exception as exc:
+        status["error"] = str(exc)
+
+    return render_template(
+        "db_health.html",
+        page_title="DB Health",
+        breadcrumbs=breadcrumbs,
+        status=status,
+    )
+
+================================================================================
+
+===== META_BEGIN =====
+FILE_PATH: app/routes/main.py
+===== META_END =====
+
+# File: app/routes/main.py
+# Version: 1.1.0
+# Last updated: 2026-02-10
+# Description:
+#   Generic routes for the scaffold UI.
+#   Contains no game logic; safe foundation for future Boxer modules.
+
+from __future__ import annotations
+
+from flask import Blueprint, render_template, url_for
+
+main_bp = Blueprint("main", __name__)
+
+
+@main_bp.route("/")
+def home():
+    breadcrumbs = [
+        {"label": "Home", "url": url_for("main.home")},
+    ]
+    return render_template(
+        "home.html",
+        page_title="Home",
+        breadcrumbs=breadcrumbs,
+    )
+
+
+@main_bp.route("/table-demo")
+def table_demo():
+    breadcrumbs = [
+        {"label": "Home", "url": url_for("main.home")},
+        {"label": "Table Demo", "url": url_for("main.table_demo")},
+    ]
+
+    # Deterministic sample data for UI behavior validation
+    rows = [
+        {"name": "Alpha", "wins": 12, "losses": 2, "rating": 96.4},
+        {"name": "Bravo", "wins": 8, "losses": 5, "rating": 84.7},
+        {"name": "Charlie", "wins": 15, "losses": 1, "rating": 98.1},
+        {"name": "Delta", "wins": 10, "losses": 4, "rating": 89.2},
+        {"name": "Echo", "wins": 6, "losses": 7, "rating": 75.9},
+    ]
+
+    return render_template(
+        "table_demo.html",
+        page_title="Table Demo",
+        breadcrumbs=breadcrumbs,
+        rows=rows,
+    )
+
+================================================================================
+
+===== META_BEGIN =====
+FILE_PATH: app/routes/__init__.py
+===== META_END =====
+
+
+
+================================================================================
+
+===== META_BEGIN =====
+FILE_PATH: app/static/css/main.css
+===== META_END =====
+
+/*
+File: app/static/css/main.css
+Version: 1.3.0
+Last updated: 2026-02-13
+Description:
+  Core layout and component styling for Boxer scaffold.
+*/
+
+:root {
+  --bg: #0f1319;
+  --panel: #171d26;
+  --panel-2: #1f2733;
+  --text: #e8edf5;
+  --muted: #aab6c5;
+  --accent: #5aa9ff;
+  --border: #2b3544;
+
+  --breadcrumb-bg: #121822;
+
+  --topbar-bg: #2a1f3d;
+  --topbar-border: #41305f;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  font-size: 16px;
+  background: var(--bg);
+  color: var(--text);
+  font-family: Inter, Segoe UI, Roboto, Arial, sans-serif;
+}
+
+a {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+a:hover {
+  text-decoration: underline;
+}
+
+.app-shell {
+  display: grid;
+  grid-template-columns: 240px 1fr;
+  min-height: 100vh;
+  transition: grid-template-columns 0.2s ease;
+}
+
+.app-shell.collapsed {
+  grid-template-columns: 72px 1fr;
+}
+
+.sidebar {
+  background: var(--panel);
+  border-right: 1px solid var(--border);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  overflow: hidden;
+}
+
+.sidebar-brand {
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+
+.sidebar-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sidebar-nav a {
+  padding: 8px 10px;
+  border-radius: 8px;
+  color: var(--text);
+  background: transparent;
+  white-space: nowrap;
+}
+
+.sidebar-nav a:hover {
+  background: var(--panel-2);
+}
+
+.content-shell {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.topbar {
+  border-bottom: 1px solid var(--topbar-border);
+  background: var(--topbar-bg); /* changed banner color */
+  padding: 12px 20px;
+}
+
+.topbar-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.topbar h1 {
+  margin: 0;
+  font-size: 20px;
+}
+
+.topbar-toggle {
+  border: 1px solid var(--topbar-border);
+  background: transparent;
+  color: var(--text);
+  border-radius: 8px;
+  padding: 6px 10px;
+  cursor: pointer;
+  font-size: 16px;
+  line-height: 1;
+}
+
+.topbar-toggle:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.breadcrumb-bar {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  padding: 10px 20px;
+  border-bottom: 1px solid var(--border);
+  color: var(--muted);
+  background: var(--breadcrumb-bg);
+}
+
+.breadcrumb-bar a + a::before,
+.breadcrumb-bar a + span::before {
+  content: "/";
+  margin: 0 8px;
+  color: var(--muted);
+}
+
+.main-content {
+  padding: 20px;
+}
+
+.card {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 16px;
+}
+
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 10px;
+}
+
+.data-table th,
+.data-table td {
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  padding: 10px;
+}
+
+.data-table th {
+  cursor: pointer;
+  user-select: none;
+}
+
+.data-table tbody tr:hover {
+  background: var(--panel-2);
+}
+
+/* Collapsed sidebar behavior */
+.app-shell.collapsed .sidebar {
+  padding-left: 10px;
+  padding-right: 10px;
+}
+
+.app-shell.collapsed .sidebar-nav a {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 52px;
+  padding: 10px 8px;
+}
+
+.app-shell.collapsed .sidebar-brand {
+  font-size: 12px;
+  letter-spacing: 0.04em;
+}
+
+================================================================================
+
+===== META_BEGIN =====
+FILE_PATH: app/static/js/table_sort.js
+===== META_END =====
+
+/*
+File: app/static/js/table_sort.js
+Version: 1.2.0
+Last updated: 2026-02-13
+Description:
+  Generic sortable table behavior.
+  Supports click and Enter/Space on <th>, numeric/string sorting, and asc/desc toggling.
+  Sort state is driven by DOM data-sort attribute rather than closure state.
+*/
+
+(function () {
+  "use strict";
+
+  function asComparable(value) {
+    const trimmed = String(value).trim();
+    const num = Number(trimmed);
+    const looksNumeric = trimmed !== "" && !Number.isNaN(num);
+    return looksNumeric ? num : trimmed.toLowerCase();
+  }
+
+  function sortTableByColumn(table, columnIndex, ascending) {
+    const tbody = table.tBodies[0];
+    if (!tbody) return;
+
+    const rows = Array.from(tbody.querySelectorAll("tr"));
+
+    rows.sort((a, b) => {
+      const aVal = asComparable(a.children[columnIndex]?.textContent ?? "");
+      const bVal = asComparable(b.children[columnIndex]?.textContent ?? "");
+
+      if (aVal < bVal) return ascending ? -1 : 1;
+      if (aVal > bVal) return ascending ? 1 : -1;
+      return 0;
+    });
+
+    rows.forEach((row) => tbody.appendChild(row));
+  }
+
+  function clearSortMarkers(headers) {
+    headers.forEach((h) => {
+      h.removeAttribute("data-sort");
+      h.removeAttribute("aria-sort");
+    });
+  }
+
+  function enableTableSorting(table) {
+    const headers = Array.from(table.querySelectorAll("thead th"));
+    if (!headers.length) return;
+
+    headers.forEach((th, index) => {
+      function applySort() {
+        const wasAsc = th.getAttribute("data-sort") === "asc";
+        const nextAsc = !wasAsc;
+        clearSortMarkers(headers);
+        sortTableByColumn(table, index, nextAsc);
+        th.setAttribute("data-sort", nextAsc ? "asc" : "desc");
+        th.setAttribute("aria-sort", nextAsc ? "ascending" : "descending");
+      }
+
+      th.addEventListener("click", applySort);
+
+      th.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          applySort();
+        }
+      });
+    });
+  }
+
+  document.addEventListener("DOMContentLoaded", function () {
+    document.querySelectorAll("table.sortable").forEach(enableTableSorting);
+  });
+})();
+
+================================================================================
+
+===== META_BEGIN =====
+FILE_PATH: app/static/js/ui_shell.js
+===== META_END =====
+
+/*
+File: app/static/js/ui_shell.js
+Version: 1.0.0
+Last updated: 2026-02-10
+Description:
+  Shared shell behavior for Boxer UI.
+  Handles sidebar collapse toggle and persistence.
+*/
+
+(function () {
+  "use strict";
+
+  const STORAGE_KEY = "boxer.sidebar.collapsed";
+
+  function setCollapsed(shell, button, collapsed) {
+    shell.classList.toggle("collapsed", collapsed);
+    if (button) {
+      button.setAttribute("aria-expanded", String(!collapsed));
+    }
+    try {
+      localStorage.setItem(STORAGE_KEY, collapsed ? "1" : "0");
+    } catch (_) {
+      // Ignore storage failures (private mode, policy, etc.)
+    }
+  }
+
+  function getSavedCollapsed() {
+    try {
+      return localStorage.getItem(STORAGE_KEY) === "1";
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function initShell() {
+    const shell = document.getElementById("appShell");
+    const button = document.getElementById("sidebarToggle");
+    if (!shell || !button) return;
+
+    // Apply persisted state on load
+    setCollapsed(shell, button, getSavedCollapsed());
+
+    // Toggle on click
+    button.addEventListener("click", function () {
+      const next = !shell.classList.contains("collapsed");
+      setCollapsed(shell, button, next);
+    });
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", initShell);
+  } else {
+    initShell();
+  }
+})();
+
+================================================================================
+
+===== META_BEGIN =====
+FILE_PATH: app/templates/base.html
+===== META_END =====
+
+<!--
+File: app/templates/base.html
+Version: 1.3.0
+Last updated: 2026-02-13
+Description:
+  Base layout for Boxer scaffold:
+  sidebar + header + breadcrumb + main content, with global CSS/JS.
+  Uses dedicated ui_shell.js for shell interactions.
+-->
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>{% block title %}{{ page_title if page_title else "Boxer" }}{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css') }}">
+</head>
+<body>
+  <div class="app-shell" id="appShell">
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-brand">BOXER</div>
+      <nav class="sidebar-nav">
+        <a href="{{ url_for('main.home') }}">Home</a>
+        <a href="{{ url_for('main.table_demo') }}">Table Demo</a>
+        <a href="{{ url_for('db_health.health') }}">DB Health</a>
+      </nav>
+    </aside>
+
+    <div class="content-shell">
+      <header class="topbar" id="topbar">
+        <div class="topbar-left">
+          <button
+            id="sidebarToggle"
+            class="topbar-toggle"
+            type="button"
+            aria-label="Toggle sidebar"
+            aria-controls="appShell"
+            aria-expanded="true"
+          >
+            ☰
+          </button>
+          <h1>{{ page_title if page_title else "Boxer" }}</h1>
+        </div>
+      </header>
+
+      <nav class="breadcrumb-bar" aria-label="Breadcrumb">
+        {% if breadcrumbs %}
+          {% for crumb in breadcrumbs %}
+            {% if not loop.last %}
+              <a href="{{ crumb.url }}">{{ crumb.label }}</a>
+            {% else %}
+              <span>{{ crumb.label }}</span>
+            {% endif %}
+          {% endfor %}
+        {% endif %}
+      </nav>
+
+      <main class="main-content">
+        {% block content %}{% endblock %}
+      </main>
+    </div>
+  </div>
+
+  <script src="{{ url_for('static', filename='js/ui_shell.js') }}"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>
+
+================================================================================
+
+===== META_BEGIN =====
+FILE_PATH: app/templates/db_health.html
+===== META_END =====
+
+<!--
+File: app/templates/db_health.html
+Version: 1.0.0
+Last updated: 2026-02-13
+Description:
+  Database health check display page.
+-->
+{% extends "base.html" %}
+
+{% block content %}
+  <section class="card">
+    <h2>Database Health Check</h2>
+    <table class="data-table">
+      <tbody>
+        <tr>
+          <td>Status</td>
+          <td>{{ "Connected" if status.connected else "Disconnected" }}</td>
+        </tr>
+        {% if status.connected %}
+        <tr>
+          <td>MySQL Version</td>
+          <td>{{ status.server_version }}</td>
+        </tr>
+        <tr>
+          <td>Database</td>
+          <td>{{ status.database }}</td>
+        </tr>
+        {% endif %}
+        {% if status.error %}
+        <tr>
+          <td>Error</td>
+          <td style="color: #ff5a5a;">{{ status.error }}</td>
+        </tr>
+        {% endif %}
+      </tbody>
+    </table>
+  </section>
+{% endblock %}
+
+================================================================================
+
+===== META_BEGIN =====
+FILE_PATH: app/templates/home.html
+===== META_END =====
+
+<!--
+File: app/templates/home.html
+Version: 1.1.0
+Last updated: 2026-02-10
+Description:
+  Scaffold landing page for Boxer app.
+-->
+{% extends "base.html" %}
+
+{% block content %}
+  <section class="card">
+    <h2>Welcome to Boxer</h2>
+    <p>This is the clean scaffold baseline. Next step is fighter generation and tournament flow.</p>
+  </section>
+{% endblock %}
+
+================================================================================
+
+===== META_BEGIN =====
+FILE_PATH: app/templates/table_demo.html
+===== META_END =====
+
+<!--
+File: app/templates/table_demo.html
+Version: 1.2.0
+Last updated: 2026-02-13
+Description:
+  Sortable table demo to validate reusable table UI behavior.
+-->
+{% extends "base.html" %}
+
+{% block scripts %}
+  <script src="{{ url_for('static', filename='js/table_sort.js') }}"></script>
+{% endblock %}
+
+{% block content %}
+  <section class="card">
+    <h2>Sortable Table Demo</h2>
+    <table class="data-table sortable" id="demoTable">
+      <thead>
+        <tr>
+          <th tabindex="0" role="button" aria-label="Sort by name">Name</th>
+          <th tabindex="0" role="button" aria-label="Sort by wins">Wins</th>
+          <th tabindex="0" role="button" aria-label="Sort by losses">Losses</th>
+          <th tabindex="0" role="button" aria-label="Sort by rating">Rating</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in rows %}
+        <tr>
+          <td>{{ row.name }}</td>
+          <td>{{ row.wins }}</td>
+          <td>{{ row.losses }}</td>
+          <td>{{ "%.1f"|format(row.rating) }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+{% endblock %}
+
+================================================================================
+
+===== META_BEGIN =====
+FILE_PATH: utilities/repo_code_dump_20260210_165020.txt
+===== META_END =====
+
+# Repository Code Dump
+# Generated: 2026-02-10T16:50:20.092140
+# Repository Root: C:\PythonScripts\boxer
+
+===== META_BEGIN =====
+FILE_PATH: requirements.txt
+===== META_END =====
+
+# File: requirements.txt
+# Version: 1.0.0
+# Last updated: 2026-02-09
+# Description:
+#   Dependencies for the Boxer Flask web application.
+
+# Core Framework
+Flask==3.0.2
+Flask-SQLAlchemy==3.1.1
+Flask-Migrate==4.0.5
+
+# Database
+mysql-connector-python==8.3.0
+SQLAlchemy==2.0.23
+
+# Configuration & Security
+python-dotenv==1.0.1
+Werkzeug==3.0.1
+
+# Data Validation
+WTForms==3.1.1
+
+# Additional Utilities
+click==8.1.7
+
+================================================================================
+
+===== META_BEGIN =====
+FILE_PATH: run.py
+===== META_END =====
+
+# File: run.py
+# Version: 1.0.0
+# Last updated: 2026-02-09
+# Description: Entry point to run the Flask app (generic UI scaffold).
+
+from app import create_app
+
+app = create_app()
+
+if __name__ == "__main__":
+    app.run()
+
+================================================================================
+
+===== META_BEGIN =====
+FILE_PATH: .github/copilot-instructions.md
+===== META_END =====
+
+<!-- Use this file to provide workspace-specific custom instructions to Copilot. For more details, visit https://code.visualstudio.com/docs/copilot/copilot-customization#_use-a-githubcopilotinstructionsmd-file -->
+- [ ] Verify that the copilot-instructions.md file in the .github directory is created.
+
+- [ ] Clarify Project Requirements
+	<!-- Ask for project type, language, and frameworks if not specified. Skip if already provided. -->
+
+- [ ] Scaffold the Project
+	<!--
+	Ensure that the previous step has been marked as completed.
+	Call project setup tool with projectType parameter.
+	Run scaffolding command to create project files and folders.
+	Use '.' as the working directory.
+	If no appropriate projectType is available, search documentation using available tools.
+	Otherwise, create the project structure manually using available file creation tools.
+	-->
+
+- [ ] Customize the Project
+	<!--
+	Verify that all previous steps have been completed successfully and you have marked the step as completed.
+	Develop a plan to modify codebase according to user requirements.
+	Apply modifications using appropriate tools and user-provided references.
+	Skip this step for "Hello World" projects.
+	-->
+
+- [ ] Install Required Extensions
+	<!-- ONLY install extensions provided mentioned in the get_project_setup_info. Skip this step otherwise and mark as completed. -->
+
+- [ ] Compile the Project
+	<!--
+	Verify that all previous steps have been completed.
+	Install any missing dependencies.
+	Run diagnostics and resolve any issues.
+	Check for markdown files in project folder for relevant instructions on how to do this.
+	-->
+
+- [ ] Create and Run Task
+	<!--
+	Verify that all previous steps have been completed.
+	Check https://code.visualstudio.com/docs/debugtest/tasks to determine if the project needs a task. If so, use the create_and_run_task to create and launch a task based on package.json, README.md, and project structure.
+	Skip this step otherwise.
+	 -->
+
+- [ ] Launch the Project
+	<!--
+	Verify that all previous steps have been completed.
+	Prompt user for debug mode, launch only if confirmed.
+	 -->
+
+- [ ] Ensure Documentation is Complete
+	<!--
+	Verify that all previous steps have been completed.
+	Verify that README.md and the copilot-instructions.md file in the .github directory exists and contains current project information.
+	Clean up the copilot-instructions.md file in the .github directory by removing all HTML comments.
+	 -->
+
+<!--
+## Execution Guidelines
+PROGRESS TRACKING:
+- If any tools are available to manage the above todo list, use it to track progress through this checklist.
+- After completing each step, mark it complete and add a summary.
+- Read current todo list status before starting each new step.
+
+COMMUNICATION RULES:
+- Avoid verbose explanations or printing full command outputs.
+- If a step is skipped, state that briefly (e.g. "No extensions needed").
+- Do not explain project structure unless asked.
+- Keep explanations concise and focused.
+
+DEVELOPMENT RULES:
+- Use '.' as the working directory unless user specifies otherwise.
+- Avoid adding media or external links unless explicitly requested.
+- Use placeholders only with a note that they should be replaced.
+- Use VS Code API tool only for VS Code extension projects.
+- Once the project is created, it is already opened in Visual Studio Code—do not suggest commands to open this project in Visual Studio again.
+- If the project setup information has additional rules, follow them strictly.
+
+FOLDER CREATION RULES:
+- Always use the current directory as the project root.
+- If you are running any terminal commands, use the '.' argument to ensure that the current working directory is used ALWAYS.
+- Do not create a new folder unless the user explicitly requests it besides a .vscode folder for a tasks.json file.
+- If any of the scaffolding commands mention that the folder name is not correct, let the user know to create a new folder with the correct name and then reopen it again in vscode.
+
+EXTENSION INSTALLATION RULES:
+- Only install extension specified by the get_project_setup_info tool. DO NOT INSTALL any other extensions.
+
+PROJECT CONTENT RULES:
+- If the user has not specified project details, assume they want a "Hello World" project as a starting point.
+- Avoid adding links of any type (URLs, files, folders, etc.) or integrations that are not explicitly required.
+- Avoid generating images, videos, or any other media files unless explicitly requested.
+- If you need to use any media assets as placeholders, let the user know that these are placeholders and should be replaced with the actual assets later.
+- Ensure all generated components serve a clear purpose within the user's requested workflow.
+- If a feature is assumed but not confirmed, prompt the user for clarification before including it.
+- If you are working on a VS Code extension, use the VS Code API tool with a query to find relevant VS Code API references and samples related to that query.
+
+TASK COMPLETION RULES:
+- Your task is complete when:
+  - Project is successfully scaffolded and compiled without errors
+  - copilot-instructions.md file in the .github directory exists in the project
+  - README.md file exists and is up to date
+  - User is provided with clear instructions to debug/launch the project
+
+Before starting a new task in the above plan, update progress in the plan.
+--> 
+- Work through each checklist item systematically.
+- Keep communication concise and focused.
+- Follow development best practices.
+
+================================================================================
+
+===== META_BEGIN =====
+FILE_PATH: app/__init__.py
+===== META_END =====
+
+# File: app/__init__.py
+# Version: 1.0.0
+# Last updated: 2026-02-09
+# Description: Flask app factory for the generic UI scaffold.
+
+from __future__ import annotations
+
+from flask import Flask
+
+
+def create_app() -> Flask:
+    app = Flask(
+        __name__,
+        template_folder="templates",
+        static_folder="static",
+        static_url_path="/static",
+    )
+
+    # Minimal config
+    app.config["SECRET_KEY"] = "dev-only-change-me"
+
+    # Register routes
+    from app.routes.main import main_bp
+    app.register_blueprint(main_bp)
+
+    return app
+
+================================================================================
+
+===== META_BEGIN =====
+FILE_PATH: app/routes/main.py
+===== META_END =====
+
+# File: app/routes/main.py
+# Version: 1.0.0
+# Last updated: 2026-02-09
+# Description: Generic routes for the UI scaffold (no business logic).
+
+from __future__ import annotations
+
+from flask import Blueprint, render_template, url_for
+
+main_bp = Blueprint("main", __name__)
+
+
+@main_bp.route("/")
+def home():
+    breadcrumbs = [("Home", None)]
+    return render_template("home.html", breadcrumbs=breadcrumbs)
+
+
+@main_bp.route("/table-demo")
+def table_demo():
+    breadcrumbs = [("Home", url_for("main.home")), ("Table Demo", None)]
+
+    rows = [
+        {"id": 3, "name": "Gamma", "status": "Active", "notes": "Example row"},
+        {"id": 1, "name": "Alpha", "status": "Paused", "notes": "Another example"},
+        {"id": 2, "name": "Beta", "status": "Active", "notes": "Sorting demo"},
+    ]
+
+    return render_template("table_demo.html", rows=rows, breadcrumbs=breadcrumbs)
+
+================================================================================
+
+===== META_BEGIN =====
+FILE_PATH: app/static/css/main.css
+===== META_END =====
+
+/*
+File: app/static/css/main.css
+Version: 1.0.0
+Last updated: 2026-02-09
+Description:
+  Generic, professional UI styling:
+    - Sidebar + main content layout
+    - Header + breadcrumb bar
+    - Panels + buttons
+    - Standard tables
+    - Sortable table header visuals
+*/
+
+:root {
+  --bg: #f6f8fb;
+  --panel: #ffffff;
+  --text: #1b1f2a;
+  --muted: #6b7280;
+  --border: #e5e7eb;
+
+  --blue: #2d73ff;
+  --blue-dark: #1f5fe0;
+
+  --sidebar: #0f172a;
+  --sidebar-muted: rgba(255, 255, 255, 0.75);
+  --sidebar-border: rgba(255, 255, 255, 0.12);
+
+  --crumb-bg: #e9f0ff;
+  --crumb-text: #123a7a;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  height: 100%;
+  margin: 0;
+  font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+  color: var(--text);
+  background: var(--bg);
+}
+
+/* Layout */
+.app-shell {
+  display: flex;
+  min-height: 100vh;
+  align-items: stretch;
+}
+
+.sidebar {
+  width: 260px;
+  flex: 0 0 260px;
+  background: var(--sidebar);
+  color: #fff;
+  padding: 16px 14px;
+  border-right: 1px solid rgba(255,255,255,0.08);
+  transition: width 0.2s ease, flex-basis 0.2s ease;
+}
+
+.sidebar.collapsed {
+  width: 72px;
+  flex: 0 0 72px;
+}
+
+.sidebar-title {
+  font-weight: 800;
+  letter-spacing: 0.3px;
+  font-size: 1.2rem;
+  margin: 4px 8px 16px 8px;
+}
+
+.nav-section-title {
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--sidebar-muted);
+  margin: 14px 8px 8px 8px;
+}
+
+.nav-link {
+  display: block;
+  padding: 10px 10px;
+  margin: 4px 6px;
+  border-radius: 10px;
+  color: #fff;
+  text-decoration: none;
+  border: 1px solid transparent;
+}
+
+.nav-link:hover {
+  background: rgba(255,255,255,0.08);
+  border-color: rgba(255,255,255,0.10);
+}
+
+.nav-divider {
+  border: none;
+  height: 1px;
+  background: var(--sidebar-border);
+  margin: 12px 6px;
+}
+
+.main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* Header */
+.header {
+  background: var(--panel);
+  border-bottom: 1px solid var(--border);
+}
+
+.header-row {
+  display: flex;
+  align-items: center;
+  padding: 12px 18px;
+}
+
+.header-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.sidebar-toggle {
+  border: 1px solid var(--border);
+  background: #fff;
+  border-radius: 10px;
+  padding: 8px 10px;
+  cursor: pointer;
+}
+
+.header-title {
+  font-size: 1.2rem;
+  font-weight: 800;
+}
+
+.breadcrumb-bar {
+  background: var(--crumb-bg);
+  border-top: 1px solid var(--border);
+  padding: 10px 18px;
+  color: var(--crumb-text);
+}
+
+.breadcrumb-link {
+  color: var(--crumb-text);
+  text-decoration: none;
+  font-weight: 700;
+}
+
+.breadcrumb-link:hover { text-decoration: underline; }
+
+.breadcrumb-current {
+  color: var(--crumb-text);
+  font-weight: 800;
+}
+
+.breadcrumb-sep {
+  margin: 0 10px;
+  color: rgba(18,58,122,0.55);
+  font-weight: 700;
+}
+
+/* Content */
+.content { padding: 18px; }
+
+.panel {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 14px;
+  box-shadow: 0 2px 10px rgba(17,24,39,0.04);
+}
+
+/* Table */
+.data-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.data-table thead th {
+  background: #f1f5f9;
+  color: #0f172a;
+  text-align: left;
+  font-weight: 800;
+  padding: 12px;
+  border-bottom: 1px solid var(--border);
+  user-select: none;
+}
+
+.data-table tbody td {
+  padding: 12px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+}
+
+.data-table tbody tr:last-child td { border-bottom: none; }
+.data-table tbody tr:hover td { background: #f8fafc; }
+
+/* Sort visuals */
+.data-table.sortable thead th.is-sortable {
+  cursor: pointer;
+  position: relative;
+  padding-right: 28px;
+}
+
+.data-table.sortable thead th.is-sortable::after {
+  content: "⇅";
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 0.85rem;
+  color: rgba(15, 23, 42, 0.45);
+}
+
+.data-table.sortable thead th.sorted-asc::after { content: "↑"; }
+.data-table.sortable thead th.sorted-desc::after { content: "↓"; }
+
+/* Responsive */
+@media (max-width: 720px) {
+  .app-shell { flex-direction: column; }
+  .sidebar { width: 100%; flex: 0 0 auto; }
+}
+
+================================================================================
+
+===== META_BEGIN =====
+FILE_PATH: app/static/css/js/table_sort.js
+===== META_END =====
+
+/*
+File: app/static/js/table_sort.js
+Version: 1.0.0
+Last updated: 2026-02-09
+Description:
+  Generic sortable tables:
+    - Works on any table with class "sortable"
+    - Click header to sort asc/desc
+*/
+
+(function () {
+  "use strict";
+
+  function norm(s) { return (s ?? "").toString().trim(); }
+  function maybeNumber(s) {
+    const t = norm(s).replace(/,/g, "");
+    if (!t) return null;
+    const n = Number(t);
+    return Number.isFinite(n) ? n : null;
+  }
+
+  function detectType(values) {
+    let nonEmpty = 0, num = 0;
+    for (const v of values) {
+      const t = norm(v);
+      if (!t) continue;
+      nonEmpty++;
+      if (maybeNumber(t) !== null) num++;
+    }
+    if (!nonEmpty) return "text";
+    if (num / nonEmpty >= 0.8) return "number";
+    return "text";
+  }
+
+  function cmp(a, b, type, dir) {
+    if (type === "number") {
+      const na = maybeNumber(a); const nb = maybeNumber(b);
+      const va = na === null ? Number.NEGATIVE_INFINITY : na;
+      const vb = nb === null ? Number.NEGATIVE_INFINITY : nb;
+      return (va < vb ? -1 : va > vb ? 1 : 0) * dir;
+    }
+    const ta = norm(a).toLowerCase();
+    const tb = norm(b).toLowerCase();
+    return (ta < tb ? -1 : ta > tb ? 1 : 0) * dir;
+  }
+
+  function initTable(table) {
+    const thead = table.querySelector("thead");
+    const tbody = table.querySelector("tbody");
+    if (!thead || !tbody) return;
+
+    const headers = Array.from(thead.querySelectorAll("th"));
+    const rows0 = Array.from(tbody.querySelectorAll("tr"));
+    if (headers.length === 0 || rows0.length <= 1) return;
+
+    headers.forEach((th, colIdx) => {
+      const hasInput = !!th.querySelector("input,button,select");
+      if (hasInput) return;
+
+      th.classList.add("is-sortable");
+      th.setAttribute("role", "button");
+      th.setAttribute("tabindex", "0");
+      th.setAttribute("aria-sort", "none");
+
+      function sortNow() {
+        const rows = Array.from(tbody.querySelectorAll("tr"));
+        if (rows.length <= 1) return;
+
+        const current = th.getAttribute("data-sort-dir") || "";
+        const dirName = current === "asc" ? "desc" : "asc";
+        const dir = dirName === "asc" ? 1 : -1;
+
+        headers.forEach(h => {
+          if (h !== th) {
+            h.removeAttribute("data-sort-dir");
+            h.classList.remove("sorted-asc", "sorted-desc");
+            h.setAttribute("aria-sort", "none");
+          }
+        });
+
+        const values = rows.map(tr => (tr.children[colIdx] ? tr.children[colIdx].textContent : ""));
+        const type = detectType(values);
+
+        const decorated = rows.map((tr, i) => ({
+          tr, i,
+          value: tr.children[colIdx] ? tr.children[colIdx].textContent : ""
+        }));
+
+        decorated.sort((ra, rb) => {
+          const c = cmp(ra.value, rb.value, type, dir);
+          return c !== 0 ? c : (ra.i - rb.i);
+        });
+
+        const frag = document.createDocumentFragment();
+        decorated.forEach(x => frag.appendChild(x.tr));
+        tbody.appendChild(frag);
+
+        th.setAttribute("data-sort-dir", dirName);
+        th.classList.remove("sorted-asc", "sorted-desc");
+        th.classList.add(dirName === "asc" ? "sorted-asc" : "sorted-desc");
+        th.setAttribute("aria-sort", dirName === "asc" ? "ascending" : "descending");
+      }
+
+      th.addEventListener("click", sortNow);
+      th.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          sortNow();
+        }
+      });
+    });
+  }
+
+  document.addEventListener("DOMContentLoaded", function () {
+    document.querySelectorAll("table.sortable").forEach(initTable);
+  });
+})();
+
+================================================================================
+
+===== META_BEGIN =====
+FILE_PATH: app/templates/base.html
+===== META_END =====
+
+<!--
+File: app/templates/base.html
+Version: 1.0.0
+Last updated: 2026-02-09
+Description:
+  Generic base template:
+    - Collapsible left sidebar with menu sections
+    - Header + breadcrumb bar
+    - Content area
+    - Loads static/css/main.css and static/js/table_sort.js
+-->
+
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>{% block title %}Site{% endblock %}</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css') }}">
+</head>
+<body>
+
+<div class="app-shell">
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-title">Your App</div>
+
+    <nav class="nav">
+      <div class="nav-section">
+        <div class="nav-section-title">Applications</div>
+        <a class="nav-link" href="{{ url_for('main.home') }}">Home</a>
+        <a class="nav-link" href="{{ url_for('main.table_demo') }}">Table Demo</a>
+      </div>
+
+      <hr class="nav-divider">
+
+      <div class="nav-section">
+        <div class="nav-section-title">Configuration</div>
+        <a class="nav-link" href="#">Placeholder</a>
+      </div>
+
+      <hr class="nav-divider">
+
+      <div class="nav-section">
+        <div class="nav-section-title">Utilities</div>
+        <a class="nav-link" href="#">Placeholder</a>
+      </div>
+    </nav>
+  </aside>
+
+  <main class="main">
+    <header class="header">
+      <div class="header-row">
+        <div class="header-left">
+          <button class="sidebar-toggle" id="sidebar-toggle" aria-label="Toggle sidebar">☰</button>
+          <div class="header-title">Your App</div>
+        </div>
+      </div>
+
+      <div class="breadcrumb-bar">
+        {% if breadcrumbs %}
+          {% for label, link in breadcrumbs %}
+            {% if link %}
+              <a class="breadcrumb-link" href="{{ link }}">{{ label }}</a>
+            {% else %}
+              <span class="breadcrumb-current">{{ label }}</span>
+            {% endif %}
+            {% if not loop.last %}
+              <span class="breadcrumb-sep">|</span>
+            {% endif %}
+          {% endfor %}
+        {% endif %}
+      </div>
+    </header>
+
+    <section class="content">
+      {% block content %}{% endblock %}
+    </section>
+  </main>
+</div>
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  const btn = document.getElementById("sidebar-toggle");
+  const sidebar = document.getElementById("sidebar");
+  if (!btn || !sidebar) return;
+
+  btn.addEventListener("click", function () {
+    sidebar.classList.toggle("collapsed");
+  });
+});
+</script>
+
+<script src="{{ url_for('static', filename='js/table_sort.js') }}"></script>
+
+{% block scripts %}{% endblock %}
+
+</body>
+</html>
+
+================================================================================
+
+===== META_BEGIN =====
+FILE_PATH: app/templates/home.html
+===== META_END =====
+
+<!--
+File: app/templates/home.html
+Version: 1.0.0
+Last updated: 2026-02-09
+Description: Simple landing page.
+-->
+
+{% extends "base.html" %}
+
+{% block title %}Home{% endblock %}
+
+{% block content %}
+  <h1>Home</h1>
+  <div class="panel">
+    <p>This is the generic UI scaffold.</p>
+    <p>Use the left menu to navigate.</p>
+  </div>
+{% endblock %}
+
+================================================================================
+
+===== META_BEGIN =====
+FILE_PATH: app/templates/table_demo.html
+===== META_END =====
+
+<!--
+File: app/templates/table_demo.html
+Version: 1.0.0
+Last updated: 2026-02-09
+Description: Demonstrates the standard table format and sorting.
+-->
+
+{% extends "base.html" %}
+
+{% block title %}Table Demo{% endblock %}
+
+{% block content %}
+  <h1>Table Demo</h1>
+
+  <div class="panel">
+    <table class="data-table sortable">
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Name</th>
+          <th>Status</th>
+          <th>Notes</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in rows %}
+          <tr>
+            <td>{{ r.id }}</td>
+            <td>{{ r.name }}</td>
+            <td>{{ r.status }}</td>
+            <td>{{ r.notes }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% endblock %}
+
+================================================================================
+
+===== META_BEGIN =====
+FILE_PATH: utilities/repo_code_dump_20260210_165020.txt
+===== META_END =====
+
+# Repository Code Dump
+# Generated: 2026-02-10T16:50:20.092140
+# Repository Root: C:\PythonScripts\boxer
+
+===== META_BEGIN =====
+FILE_PATH: requirements.txt
+===== META_END =====
+
+# File: requirements.txt
+# Version: 1.0.0
+# Last updated: 2026-02-09
+# Description:
+#   Dependencies for the Boxer Flask web application.
+
+# Core Framework
+Flask==3.0.2
+Flask-SQLAlchemy==3.1.1
+Flask-Migrate==4.0.5
+
+# Database
+mysql-connector-python==8.3.0
+SQLAlchemy==2.0.23
+
+# Configuration & Security
+python-dotenv==1.0.1
+Werkzeug==3.0.1
+
+# Data Validation
+WTForms==3.1.1
+
+# Additional Utilities
+click==8.1.7
+
+================================================================================
+
+===== META_BEGIN =====
+FILE_PATH: run.py
+===== META_END =====
+
+# File: run.py
+# Version: 1.0.0
+# Last updated: 2026-02-09
+# Description: Entry point to run the Flask app (generic UI scaffold).
+
+from app import create_app
+
+app = create_app()
+
+if __name__ == "__main__":
+    app.run()
+
+================================================================================
+
+===== META_BEGIN =====
+FILE_PATH: .github/copilot-instructions.md
+===== META_END =====
+
+<!-- Use this file to provide workspace-specific custom instructions to Copilot. For more details, visit https://code.visualstudio.com/docs/copilot/copilot-customization#_use-a-githubcopilotinstructionsmd-file -->
+- [ ] Verify that the copilot-instructions.md file in the .github directory is created.
+
+- [ ] Clarify Project Requirements
+	<!-- Ask for project type, language, and frameworks if not specified. Skip if already provided. -->
+
+- [ ] Scaffold the Project
+	<!--
+	Ensure that the previous step has been marked as completed.
+	Call project setup tool with projectType parameter.
+	Run scaffolding command to create project files and folders.
+	Use '.' as the working directory.
+	If no appropriate projectType is available, search documentation using available tools.
+	Otherwise, create the project structure manually using available file creation tools.
+	-->
+
+- [ ] Customize the Project
+	<!--
+	Verify that all previous steps have been completed successfully and you have marked the step as completed.
+	Develop a plan to modify codebase according to user requirements.
+	Apply modifications using appropriate tools and user-provided references.
+	Skip this step for "Hello World" projects.
+	-->
+
+- [ ] Install Required Extensions
+	<!-- ONLY install extensions provided mentioned in the get_project_setup_info. Skip this step otherwise and mark as completed. -->
+
+- [ ] Compile the Project
+	<!--
+	Verify that all previous steps have been completed.
+	Install any missing dependencies.
+	Run diagnostics and resolve any issues.
+	Check for markdown files in project folder for relevant instructions on how to do this.
+	-->
+
+- [ ] Create and Run Task
+	<!--
+	Verify that all previous steps have been completed.
+	Check https://code.visualstudio.com/docs/debugtest/tasks to determine if the project needs a task. If so, use the create_and_run_task to create and launch a task based on package.json, README.md, and project structure.
+	Skip this step otherwise.
+	 -->
+
+- [ ] Launch the Project
+	<!--
+	Verify that all previous steps have been completed.
+	Prompt user for debug mode, launch only if confirmed.
+	 -->
+
+- [ ] Ensure Documentation is Complete
+	<!--
+	Verify that all previous steps have been completed.
+	Verify that README.md and the copilot-instructions.md file in the .github directory exists and contains current project information.
+	Clean up the copilot-instructions.md file in the .github directory by removing all HTML comments.
+	 -->
+
+<!--
+## Execution Guidelines
+PROGRESS TRACKING:
+- If any tools are available to manage the above todo list, use it to track progress through this checklist.
+- After completing each step, mark it complete and add a summary.
+- Read current todo list status before starting each new step.
+
+COMMUNICATION RULES:
+- Avoid verbose explanations or printing full command outputs.
+- If a step is skipped, state that briefly (e.g. "No extensions needed").
+- Do not explain project structure unless asked.
+- Keep explanations concise and focused.
+
+DEVELOPMENT RULES:
+- Use '.' as the working directory unless user specifies otherwise.
+- Avoid adding media or external links unless explicitly requested.
+- Use placeholders only with a note that they should be replaced.
+- Use VS Code API tool only for VS Code extension projects.
+- Once the project is created, it is already opened in Visual Studio Code—do not suggest commands to open this project in Visual Studio again.
+- If the project setup information has additional rules, follow them strictly.
+
+FOLDER CREATION RULES:
+- Always use the current directory as the project root.
+- If you are running any terminal commands, use the '.' argument to ensure that the current working directory is used ALWAYS.
+- Do not create a new folder unless the user explicitly requests it besides a .vscode folder for a tasks.json file.
+- If any of the scaffolding commands mention that the folder name is not correct, let the user know to create a new folder with the correct name and then reopen it again in vscode.
+
+EXTENSION INSTALLATION RULES:
+- Only install extension specified by the get_project_setup_info tool. DO NOT INSTALL any other extensions.
+
+PROJECT CONTENT RULES:
+- If the user has not specified project details, assume they want a "Hello World" project as a starting point.
+- Avoid adding links of any type (URLs, files, folders, etc.) or integrations that are not explicitly required.
+- Avoid generating images, videos, or any other media files unless explicitly requested.
+- If you need to use any media assets as placeholders, let the user know that these are placeholders and should be replaced with the actual assets later.
+- Ensure all generated components serve a clear purpose within the user's requested workflow.
+- If a feature is assumed but not confirmed, prompt the user for clarification before including it.
+- If you are working on a VS Code extension, use the VS Code API tool with a query to find relevant VS Code API references and samples related to that query.
+
+TASK COMPLETION RULES:
+- Your task is complete when:
+  - Project is successfully scaffolded and compiled without errors
+  - copilot-instructions.md file in the .github directory exists in the project
+  - README.md file exists and is up to date
+  - User is provided with clear instructions to debug/launch the project
+
+Before starting a new task in the above plan, update progress in the plan.
+--> 
+- Work through each checklist item systematically.
+- Keep communication concise and focused.
+- Follow development best practices.
+
+================================================================================
+
+===== META_BEGIN =====
+FILE_PATH: app/__init__.py
+===== META_END =====
+
+# File: app/__init__.py
+# Version: 1.0.0
+# Last updated: 2026-02-09
+# Description: Flask app factory for the generic UI scaffold.
+
+from __future__ import annotations
+
+from flask import Flask
+
+
+def create_app() -> Flask:
+    app = Flask(
+        __name__,
+        template_folder="templates",
+        static_folder="static",
+        static_url_path="/static",
+    )
+
+    # Minimal config
+    app.config["SECRET_KEY"] = "dev-only-change-me"
+
+    # Register routes
+    from app.routes.main import main_bp
+    app.register_blueprint(main_bp)
+
+    return app
+
+================================================================================
+
+===== META_BEGIN =====
+FILE_PATH: app/routes/main.py
+===== META_END =====
+
+# File: app/routes/main.py
+# Version: 1.0.0
+# Last updated: 2026-02-09
+# Description: Generic routes for the UI scaffold (no business logic).
+
+from __future__ import annotations
+
+from flask import Blueprint, render_template, url_for
+
+main_bp = Blueprint("main", __name__)
+
+
+@main_bp.route("/")
+def home():
+    breadcrumbs = [("Home", None)]
+    return render_template("home.html", breadcrumbs=breadcrumbs)
+
+
+@main_bp.route("/table-demo")
+def table_demo():
+    breadcrumbs = [("Home", url_for("main.home")), ("Table Demo", None)]
+
+    rows = [
+        {"id": 3, "name": "Gamma", "status": "Active", "notes": "Example row"},
+        {"id": 1, "name": "Alpha", "status": "Paused", "notes": "Another example"},
+        {"id": 2, "name": "Beta", "status": "Active", "notes": "Sorting demo"},
+    ]
+
+    return render_template("table_demo.html", rows=rows, breadcrumbs=breadcrumbs)
+
+================================================================================
+
+===== META_BEGIN =====
+FILE_PATH: app/static/css/main.css
+===== META_END =====
+
+/*
+File: app/static/css/main.css
+Version: 1.0.0
+Last updated: 2026-02-09
+Description:
+  Generic, professional UI styling:
+    - Sidebar + main content layout
+    - Header + breadcrumb bar
+    - Panels + buttons
+    - Standard tables
+    - Sortable table header visuals
+*/
+
+:root {
+  --bg: #f6f8fb;
+  --panel: #ffffff;
+  --text: #1b1f2a;
+  --muted: #6b7280;
+  --border: #e5e7eb;
+
+  --blue: #2d73ff;
+  --blue-dark: #1f5fe0;
+
+  --sidebar: #0f172a;
+  --sidebar-muted: rgba(255, 255, 255, 0.75);
+  --sidebar-border: rgba(255, 255, 255, 0.12);
+
+  --crumb-bg: #e9f0ff;
+  --crumb-text: #123a7a;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  height: 100%;
+  margin: 0;
+  font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+  color: var(--text);
+  background: var(--bg);
+}
+
+/* Layout */
+.app-shell {
+  display: flex;
+  min-height: 100vh;
+  align-items: stretch;
+}
+
+.sidebar {
+  width: 260px;
+  flex: 0 0 260px;
+  background: var(--sidebar);
+  color: #fff;
+  padding: 16px 14px;
+  border-right: 1px solid rgba(255,255,255,0.08);
+  transition: width 0.2s ease, flex-basis 0.2s ease;
+}
+
+.sidebar.collapsed {
+  width: 72px;
+  flex: 0 0 72px;
+}
+
+.sidebar-title {
+  font-weight: 800;
+  letter-spacing: 0.3px;
+  font-size: 1.2rem;
+  margin: 4px 8px 16px 8px;
+}
+
+.nav-section-title {
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--sidebar-muted);
+  margin: 14px 8px 8px 8px;
+}
+
+.nav-link {
+  display: block;
+  padding: 10px 10px;
+  margin: 4px 6px;
+  border-radius: 10px;
+  color: #fff;
+  text-decoration: none;
+  border: 1px solid transparent;
+}
+
+.nav-link:hover {
+  background: rgba(255,255,255,0.08);
+  border-color: rgba(255,255,255,0.10);
+}
+
+.nav-divider {
+  border: none;
+  height: 1px;
+  background: var(--sidebar-border);
+  margin: 12px 6px;
+}
+
+.main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* Header */
+.header {
+  background: var(--panel);
+  border-bottom: 1px solid var(--border);
+}
+
+.header-row {
+  display: flex;
+  align-items: center;
+  padding: 12px 18px;
+}
+
+.header-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.sidebar-toggle {
+  border: 1px solid var(--border);
+  background: #fff;
+  border-radius: 10px;
+  padding: 8px 10px;
+  cursor: pointer;
+}
+
+.header-title {
+  font-size: 1.2rem;
+  font-weight: 800;
+}
+
+.breadcrumb-bar {
+  background: var(--crumb-bg);
+  border-top: 1px solid var(--border);
+  padding: 10px 18px;
+  color: var(--crumb-text);
+}
+
+.breadcrumb-link {
+  color: var(--crumb-text);
+  text-decoration: none;
+  font-weight: 700;
+}
+
+.breadcrumb-link:hover { text-decoration: underline; }
+
+.breadcrumb-current {
+  color: var(--crumb-text);
+  font-weight: 800;
+}
+
+.breadcrumb-sep {
+  margin: 0 10px;
+  color: rgba(18,58,122,0.55);
+  font-weight: 700;
+}
+
+/* Content */
+.content { padding: 18px; }
+
+.panel {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 14px;
+  box-shadow: 0 2px 10px rgba(17,24,39,0.04);
+}
+
+/* Table */
+.data-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.data-table thead th {
+  background: #f1f5f9;
+  color: #0f172a;
+  text-align: left;
+  font-weight: 800;
+  padding: 12px;
+  border-bottom: 1px solid var(--border);
+  user-select: none;
+}
+
+.data-table tbody td {
+  padding: 12px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+}
+
+.data-table tbody tr:last-child td { border-bottom: none; }
+.data-table tbody tr:hover td { background: #f8fafc; }
+
+/* Sort visuals */
+.data-table.sortable thead th.is-sortable {
+  cursor: pointer;
+  position: relative;
+  padding-right: 28px;
+}
+
+.data-table.sortable thead th.is-sortable::after {
+  content: "⇅";
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 0.85rem;
+  color: rgba(15, 23, 42, 0.45);
+}
+
+.data-table.sortable thead th.sorted-asc::after { content: "↑"; }
+.data-table.sortable thead th.sorted-desc::after { content: "↓"; }
+
+/* Responsive */
+@media (max-width: 720px) {
+  .app-shell { flex-direction: column; }
+  .sidebar { width: 100%; flex: 0 0 auto; }
+}
+
+================================================================================
+
+===== META_BEGIN =====
+FILE_PATH: app/static/css/js/table_sort.js
+===== META_END =====
+
+/*
+File: app/static/js/table_sort.js
+Version: 1.0.0
+Last updated: 2026-02-09
+Description:
+  Generic sortable tables:
+    - Works on any table with class "sortable"
+    - Click header to sort asc/desc
+*/
+
+(function () {
+  "use strict";
+
+  function norm(s) { return (s ?? "").toString().trim(); }
+  function maybeNumber(s) {
+    const t = norm(s).replace(/,/g, "");
+    if (!t) return null;
+    const n = Number(t);
+    return Number.isFinite(n) ? n : null;
+  }
+
+  function detectType(values) {
+    let nonEmpty = 0, num = 0;
+    for (const v of values) {
+      const t = norm(v);
+      if (!t) continue;
+      nonEmpty++;
+      if (maybeNumber(t) !== null) num++;
+    }
+    if (!nonEmpty) return "text";
+    if (num / nonEmpty >= 0.8) return "number";
+    return "text";
+  }
+
+  function cmp(a, b, type, dir) {
+    if (type === "number") {
+      const na = maybeNumber(a); const nb = maybeNumber(b);
+      const va = na === null ? Number.NEGATIVE_INFINITY : na;
+      const vb = nb === null ? Number.NEGATIVE_INFINITY : nb;
+      return (va < vb ? -1 : va > vb ? 1 : 0) * dir;
+    }
+    const ta = norm(a).toLowerCase();
+    const tb = norm(b).toLowerCase();
+    return (ta < tb ? -1 : ta > tb ? 1 : 0) * dir;
+  }
+
+  function initTable(table) {
+    const thead = table.querySelector("thead");
+    const tbody = table.querySelector("tbody");
+    if (!thead || !tbody) return;
+
+    const headers = Array.from(thead.querySelectorAll("th"));
+    const rows0 = Array.from(tbody.querySelectorAll("tr"));
+    if (headers.length === 0 || rows0.length <= 1) return;
+
+    headers.forEach((th, colIdx) => {
+      const hasInput = !!th.querySelector("input,button,select");
+      if (hasInput) return;
+
+      th.classList.add("is-sortable");
+      th.setAttribute("role", "button");
+      th.setAttribute("tabindex", "0");
+      th.setAttribute("aria-sort", "none");
+
+      function sortNow() {
+        const rows = Array.from(tbody.querySelectorAll("tr"));
+        if (rows.length <= 1) return;
+
+        const current = th.getAttribute("data-sort-dir") || "";
+        const dirName = current === "asc" ? "desc" : "asc";
+        const dir = dirName === "asc" ? 1 : -1;
+
+        headers.forEach(h => {
+          if (h !== th) {
+            h.removeAttribute("data-sort-dir");
+            h.classList.remove("sorted-asc", "sorted-desc");
+            h.setAttribute("aria-sort", "none");
+          }
+        });
+
+        const values = rows.map(tr => (tr.children[colIdx] ? tr.children[colIdx].textContent : ""));
+        const type = detectType(values);
+
+        const decorated = rows.map((tr, i) => ({
+          tr, i,
+          value: tr.children[colIdx] ? tr.children[colIdx].textContent : ""
+        }));
+
+        decorated.sort((ra, rb) => {
+          const c = cmp(ra.value, rb.value, type, dir);
+          return c !== 0 ? c : (ra.i - rb.i);
+        });
+
+        const frag = document.createDocumentFragment();
+        decorated.forEach(x => frag.appendChild(x.tr));
+        tbody.appendChild(frag);
+
+        th.setAttribute("data-sort-dir", dirName);
+        th.classList.remove("sorted-asc", "sorted-desc");
+        th.classList.add(dirName === "asc" ? "sorted-asc" : "sorted-desc");
+        th.setAttribute("aria-sort", dirName === "asc" ? "ascending" : "descending");
+      }
+
+      th.addEventListener("click", sortNow);
+      th.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          sortNow();
+        }
+      });
+    });
+  }
+
+  document.addEventListener("DOMContentLoaded", function () {
+    document.querySelectorAll("table.sortable").forEach(initTable);
+  });
+})();
+
+================================================================================
+
+# End of dump. Files included: 11
+
+================================================================================
+
+# End of dump. Files included: 24

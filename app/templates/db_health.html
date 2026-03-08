@@ -1,0 +1,38 @@
+<!--
+File: app/templates/db_health.html
+Version: 1.0.0
+Last updated: 2026-02-13
+Description:
+  Database health check display page.
+-->
+{% extends "base.html" %}
+
+{% block content %}
+  <section class="card">
+    <h2>Database Health Check</h2>
+    <table class="data-table">
+      <tbody>
+        <tr>
+          <td>Status</td>
+          <td>{{ "Connected" if status.connected else "Disconnected" }}</td>
+        </tr>
+        {% if status.connected %}
+        <tr>
+          <td>MySQL Version</td>
+          <td>{{ status.server_version }}</td>
+        </tr>
+        <tr>
+          <td>Database</td>
+          <td>{{ status.database }}</td>
+        </tr>
+        {% endif %}
+        {% if status.error %}
+        <tr>
+          <td>Error</td>
+          <td style="color: #ff5a5a;">{{ status.error }}</td>
+        </tr>
+        {% endif %}
+      </tbody>
+    </table>
+  </section>
+{% endblock %}

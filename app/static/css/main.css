@@ -1,0 +1,264 @@
+/*
+File: app/static/css/main.css
+Version: 1.5.0
+Last updated: 2026-03-08
+Description:
+  Core layout and component styling for Boxer scaffold.
+*/
+
+:root {
+  --bg: #0f1319;
+  --panel: #171d26;
+  --panel-2: #1f2733;
+  --text: #e8edf5;
+  --muted: #aab6c5;
+  --accent: #5aa9ff;
+  --border: #2b3544;
+
+  --breadcrumb-bg: #121822;
+
+  --topbar-bg: #2a1f3d;
+  --topbar-border: #41305f;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  font-size: 16px;
+  background: var(--bg);
+  color: var(--text);
+  font-family: Inter, Segoe UI, Roboto, Arial, sans-serif;
+}
+
+a {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+a:hover {
+  text-decoration: underline;
+}
+
+.app-shell {
+  display: grid;
+  grid-template-columns: 240px 1fr;
+  min-height: 100vh;
+  transition: grid-template-columns 0.2s ease;
+}
+
+.app-shell.collapsed {
+  grid-template-columns: 72px 1fr;
+}
+
+.sidebar {
+  background: var(--panel);
+  border-right: 1px solid var(--border);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  overflow: hidden;
+}
+
+.sidebar-brand {
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+
+.sidebar-section-label {
+  margin-top: 6px;
+  margin-bottom: -6px;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+}
+
+.sidebar-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sidebar-nav a {
+  padding: 8px 10px;
+  border-radius: 8px;
+  color: var(--text);
+  background: transparent;
+  white-space: nowrap;
+}
+
+.sidebar-nav a:hover {
+  background: var(--panel-2);
+}
+
+.content-shell {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.topbar {
+  border-bottom: 1px solid var(--topbar-border);
+  background: var(--topbar-bg); /* changed banner color */
+  padding: 12px 20px;
+}
+
+.topbar-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.topbar h1 {
+  margin: 0;
+  font-size: 20px;
+}
+
+.topbar-toggle {
+  border: 1px solid var(--topbar-border);
+  background: transparent;
+  color: var(--text);
+  border-radius: 8px;
+  padding: 6px 10px;
+  cursor: pointer;
+  font-size: 16px;
+  line-height: 1;
+}
+
+.topbar-toggle:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.breadcrumb-bar {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  padding: 10px 20px;
+  border-bottom: 1px solid var(--border);
+  color: var(--muted);
+  background: var(--breadcrumb-bg);
+}
+
+.breadcrumb-bar a + a::before,
+.breadcrumb-bar a + span::before {
+  content: "/";
+  margin: 0 8px;
+  color: var(--muted);
+}
+
+.main-content {
+  padding: 20px;
+}
+
+.card {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 16px;
+}
+
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 10px;
+}
+
+.data-table th,
+.data-table td {
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  padding: 10px;
+}
+
+.data-table th {
+  cursor: pointer;
+  user-select: none;
+}
+
+.data-table tbody tr:hover {
+  background: var(--panel-2);
+}
+
+.upload-card {
+  max-width: 880px;
+}
+
+.muted-text {
+  color: var(--muted);
+  margin-top: 8px;
+}
+
+.upload-form {
+  margin-top: 16px;
+}
+
+.form-label {
+  display: block;
+  margin-bottom: 10px;
+  font-weight: 600;
+}
+
+.upload-row {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.file-input {
+  min-width: 280px;
+  max-width: 100%;
+  color: var(--text);
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px;
+}
+
+.btn-primary {
+  border: 1px solid var(--accent);
+  background: var(--accent);
+  color: #0f1319;
+  font-weight: 700;
+  border-radius: 8px;
+  padding: 9px 14px;
+  cursor: pointer;
+}
+
+.btn-primary:hover {
+  filter: brightness(1.05);
+}
+
+.form-alert {
+  margin-top: 14px;
+  margin-bottom: 6px;
+  padding: 10px 12px;
+  border: 1px solid #7a2f2f;
+  background: #3d1b1b;
+  color: #ffd2d2;
+  border-radius: 8px;
+}
+
+/* Collapsed sidebar behavior */
+.app-shell.collapsed .sidebar {
+  padding-left: 10px;
+  padding-right: 10px;
+}
+
+.app-shell.collapsed .sidebar-nav a {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 52px;
+  padding: 10px 8px;
+}
+
+.app-shell.collapsed .sidebar-brand {
+  font-size: 12px;
+  letter-spacing: 0.04em;
+}

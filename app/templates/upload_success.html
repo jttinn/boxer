@@ -1,0 +1,42 @@
+<!--
+File: app/templates/upload_success.html
+Version: 1.0.0
+Last updated: 2026-03-08
+Description:
+  Upload success page for ODS landing-table CSV loads.
+-->
+{% extends "base.html" %}
+
+{% block content %}
+  <section class="card upload-card">
+    <h2>Upload Complete</h2>
+    <p class="muted-text">
+      The file was uploaded and loaded into the ODS landing table successfully.
+    </p>
+
+    <table class="data-table">
+      <tbody>
+        <tr>
+          <td>Status</td>
+          <td>{{ status }}</td>
+        </tr>
+        <tr>
+          <td>Run ID</td>
+          <td>{{ run_id }}</td>
+        </tr>
+        <tr>
+          <td>Rows Loaded</td>
+          <td>{{ rows_loaded }}</td>
+        </tr>
+        <tr>
+          <td>Stored File</td>
+          <td>{{ stored_file_name }}</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <p style="margin-top: 14px;">
+      <a href="{{ url_for('utilities.upload_file') }}">Upload another file</a>
+    </p>
+  </section>
+{% endblock %}

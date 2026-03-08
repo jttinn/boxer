@@ -1,0 +1,17 @@
+# File: requirements.txt
+# Version: 2.0.0
+# Last updated: 2026-02-13
+# Description:
+#   Dependencies for the Boxer Flask web application.
+
+# Core Framework
+Flask==3.0.2
+Werkzeug==3.0.1
+
+# Database
+Flask-SQLAlchemy==3.1.1
+Flask-Migrate==4.0.7
+mysql-connector-python==8.3.0
+
+# Environment
+python-dotenv==1.0.1

@@ -1,0 +1,41 @@
+<!--
+File: app/templates/upload_file.html
+Version: 1.0.0
+Last updated: 2026-03-08
+Description:
+  Upload form page for ODS landing-table CSV loads.
+-->
+{% extends "base.html" %}
+
+{% block content %}
+  <section class="card upload-card">
+    <h2>Upload CSV File</h2>
+    <p class="muted-text">
+      Select a CSV UTF-8 (comma delimited) file to load into ODS landing table.
+    </p>
+
+    {% if form_error %}
+      <div class="form-alert" role="alert">{{ form_error }}</div>
+    {% endif %}
+
+    <form
+      method="post"
+      action="{{ url_for('utilities.upload_file') }}"
+      enctype="multipart/form-data"
+      class="upload-form"
+    >
+      <label for="upload_file" class="form-label">CSV File</label>
+      <div class="upload-row">
+        <input
+          id="upload_file"
+          name="upload_file"
+          type="file"
+          accept=".csv,text/csv"
+          class="file-input"
+          required
+        >
+        <button type="submit" class="btn-primary">UPLOAD</button>
+      </div>
+    </form>
+  </section>
+{% endblock %}
